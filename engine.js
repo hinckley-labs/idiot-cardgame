@@ -18,7 +18,7 @@
     return () => { s ^= s << 13; s >>>= 0; s ^= s >> 17; s ^= s << 5; s >>>= 0; return s / 4294967296; };
   }
 
-  function newGame(players, opts = {}, seed = Date.now(), now = Date.now()) {
+  function newGame(players, opts = {}, seed = Date.now(), now = Date.now(), loserId = null) {
     const r = rng(seed);
     const deck = [...Array(52).keys()];
     for (let i = deck.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [deck[i], deck[j]] = [deck[j], deck[i]]; }
@@ -42,9 +42,11 @@
     s.players.forEach((p, i) => p.hand.forEach(c => {
       if (suit(c) === s.trump && (best === null || rank(c) < best.r)) best = { r: rank(c), i };
     }));
-    const first = best ? best.i : Math.floor(r() * s.players.length);
+    // the Idiot of the last game leads; otherwise the lowest trump does
+    const li = loserId === null ? -1 : s.players.findIndex(p => p.id === loserId);
+    const first = li >= 0 ? li : best ? best.i : Math.floor(r() * s.players.length);
     startRound(s, first, now);
-    log(s, `Trump is ${SUITS[s.trump]} (${label(fu)}, ${pos === deck.length - 1 ? 'at the bottom' : (pos + 1) + ' from the top'}). ${s.players[first].name} leads.`);
+    log(s, `Trump is ${SUITS[s.trump]} (${label(fu)}, ${pos === deck.length - 1 ? 'at the bottom' : (pos + 1) + ' from the top'}). ${s.players[first].name} ${li >= 0 ? 'was the Idiot last game and leads' : 'leads'}.`);
     return s;
   }
 
