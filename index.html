@@ -104,6 +104,7 @@ button:disabled{opacity:.4;cursor:default}
 .seg{display:flex;flex-wrap:wrap;gap:6px}
 .seg button{flex:1 0 44px;padding:0 10px}
 #musSeg button,#musSeg2 button{flex:1 1 auto;font-size:15px}
+.vol{width:100%;height:32px;accent-color:var(--brass);cursor:pointer}
 .seg button[aria-pressed=true]{background:var(--brass);color:#2a1a08;border-color:var(--brass)}
 input[type=text]{font:16px Barlow;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #ffffff44;background:#00000033;color:var(--ink);width:100%}
 label.chk{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;cursor:pointer}
@@ -226,9 +227,10 @@ details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height
       <div class="acts"><button class="pri" id="dealBtn">Deal</button></div>
     </div>
     <div class="row" style="margin-top:16px"><span>Music (tap to preview)</span><div class="seg" id="musSeg"></div></div>
+    <div class="row"><span>Music volume</span><input type="range" class="vol" id="musVol" min="0" max="100" step="1" aria-label="Music volume"></div>
     <div class="acts"><button id="resumeBtn" hidden>Back to game</button><button class="warn" id="quitBtn" hidden>Leave table</button></div>
     <details class="rules"><summary>How to play</summary>
-      <p>52 cards, 2 low, Ace high, 6 cards each. The lowest trump leads the first game; after that, the last game's Idiot leads. Beat an attack with a higher card of the same suit or any trump. Anyone except the defender can throw in cards matching any rank on the table, including the defender's own cards: cover a 3 with a 6 and everyone may throw 6s. A defender faces at most 6 attacks, or fewer if they hold fewer than 6 cards. When everything is beaten, each attacker taps Done (or adds more); after 30 seconds the cards are discarded anyway. Play is real-time: tap fast to throw in. The defender can pick up at any moment. Then the beaten cards go to the discard pile and the defender attacks next. Draw back to 6, starting with the player to the defender's right and going around, so the defender draws last. The host can pause at any time, which stops every clock. When the pile is empty, players who run out of cards are safe. The last player holding cards is the Idiot.</p>
+      <p>52 cards, 2 low, Ace high, 6 cards each. Seats are shuffled every game. The lowest trump leads the first game; after that, the last game's Idiot leads. Beat an attack with a higher card of the same suit or any trump. Anyone except the defender can throw in cards matching any rank on the table, including the defender's own cards: cover a 3 with a 6 and everyone may throw 6s. A defender faces at most 6 attacks, or fewer if they hold fewer than 6 cards. When everything is beaten, each attacker taps Done (or adds more); after 30 seconds the cards are discarded anyway. Play is real-time: tap fast to throw in. The defender can pick up at any moment. Then the beaten cards go to the discard pile and the defender attacks next. Draw back to 6, starting with the player to the defender's right and going around, so the defender draws last. The host can pause at any time, which stops every clock. When the pile is empty, players who run out of cards are safe. The last player holding cards is the Idiot.</p>
     </details>
   </div>
 </div>
@@ -281,6 +283,7 @@ details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height
 <div class="pop" id="musPop" hidden>
   <h3>Music</h3>
   <div class="row"><span>Style</span><div class="seg" id="musSeg2"></div></div>
+  <div class="row"><span>Volume</span><input type="range" class="vol" id="musVol2" min="0" max="100" step="1" aria-label="Music volume"></div>
   <div class="acts"><button class="pri" id="musDone">Done</button></div>
 </div>
 <div class="pop" id="sortPop" hidden>
@@ -323,14 +326,17 @@ function openSetup() {
   try { NET.lobby(); } catch (e) {}
   $('overOv').hidden = true; $('setup').hidden = false;
 }
+// seats are shuffled for every game
+const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 const lastIdiot = () => s && s.phase === 'over' && s.durak !== null && s.players[s.durak] ? s.players[s.durak].id : null;
 function deal() {
   if (mode !== 'local') { toast('Leave your online table first'); return; }
   cfg.name = $('nameIn').value.trim().slice(0,16) || 'You';
   cfg.passing = $('optPass').checked; cfg.trumpChange = $('optTrump').checked;
   try { localStorage.setItem('idiot.cfg', JSON.stringify(cfg)); } catch (e) {}
-  const players = [{id:'me', name:cfg.name}].concat(BOT_NAMES.slice(0, cfg.bots).map((n,i) => ({id:'bot'+i, name:n, bot:true})));
+  const players = shuffled([{id:'me', name:cfg.name}].concat(BOT_NAMES.slice(0, cfg.bots).map((n,i) => ({id:'bot'+i, name:n, bot:true}))));
   s = D.newGame(players, {passing:cfg.passing, trumpChange:cfg.trumpChange, turnSecs:cfg.turn|0}, (Math.random()*2**31)|0, Date.now(), lastIdiot());
+  ME = s.players.findIndex(p => p.id === 'me');
   sel = null; botAt = {}; lastSeq = -1;
   $('setup').hidden = true; $('overOv').hidden = true;
   render();
@@ -364,8 +370,9 @@ function gauge(el, count, faceDepth, selDepth) {
 }
 // ---------- sound: everything is synthesized with Web Audio, nothing is downloaded ----------
 const SND = (() => {
-  let ctx = null, master, sfxBus, musBus, verb, noise;
-  const pref = {sfx: true, music: true, style: 'lounge'};
+  let ctx = null, master, sfxBus, musBus, musWet, verb, noise;
+  const musGain = () => .9 * (Math.max(0, Math.min(100, pref.vol)) / 70) ** 1.5; // 70 is the original level
+  const pref = {sfx: true, music: true, style: 'lounge', vol: 70};
   try { Object.assign(pref, JSON.parse(localStorage.getItem('idiot.snd') || '{}')); } catch (e) {}
   const save = () => { try { localStorage.setItem('idiot.snd', JSON.stringify(pref)); } catch (e) {} };
   const hz = m => 440 * 2 ** ((m - 69) / 12);
@@ -375,11 +382,11 @@ const SND = (() => {
     try { ctx = new AC(); } catch (e) { return false; }
     master = ctx.createDynamicsCompressor(); master.connect(ctx.destination);
     sfxBus = ctx.createGain(); sfxBus.gain.value = pref.sfx ? .55 : 0; sfxBus.connect(master);
-    musBus = ctx.createGain(); musBus.gain.value = .9; musBus.connect(master);
+    musBus = ctx.createGain(); musBus.gain.value = musGain(); musBus.connect(master);
     // small room reverb from a decaying noise impulse
     verb = ctx.createConvolver(); const len = ctx.sampleRate * 2.8, ir = ctx.createBuffer(2, len, ctx.sampleRate);
     for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
-    verb.buffer = ir; const vg = ctx.createGain(); vg.gain.value = .5; verb.connect(vg); vg.connect(master);
+    verb.buffer = ir; musWet = ctx.createGain(); musWet.gain.value = musGain() / .9; musWet.connect(verb); const vg = ctx.createGain(); vg.gain.value = .5; verb.connect(vg); vg.connect(master);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
     if (pref.music) startMusic();
     return true;
@@ -425,7 +432,7 @@ const SND = (() => {
   // ---------- music: several styles, each schedules one bar at a time ----------
   let cur = null, musicTimer = null;
   const ksCache = {};
-  function sendTo(node, wet) { node.connect(cur.gain); if (wet) { const w = ctx.createGain(); w.gain.value = wet; node.connect(w); w.connect(verb); } }
+  function sendTo(node, wet) { node.connect(cur.gain); if (wet) { const w = ctx.createGain(); w.gain.value = wet; node.connect(w); w.connect(musWet); } }
   function ep(t, m, vol, dur = 3) { // soft electric piano: gentle FM bell
     const c = ctx.createOscillator(), mo = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain();
     c.frequency.value = hz(m); mo.frequency.value = hz(m); mg.gain.setValueAtTime(hz(m) * .9, t); mg.gain.exponentialRampToValueAtTime(1, t + 1.2);
@@ -544,6 +551,7 @@ const SND = (() => {
   return {
     pref, init, play, STYLES,
     setStyle(k) { if (k === 'off') pref.music = false; else { pref.music = true; pref.style = k; } save(); if (init()) startMusic(); },
+    setVolume(v) { pref.vol = Math.max(0, Math.min(100, +v || 0)); save(); if (ctx) { musBus.gain.setTargetAtTime(musGain(), ctx.currentTime, .05); musWet.gain.setTargetAtTime(musGain() / .9, ctx.currentTime, .05); } },
     toggleSfx() { pref.sfx = !pref.sfx; save(); if (init()) sfxBus.gain.setTargetAtTime(pref.sfx ? .55 : 0, ctx.currentTime, .05); },
     toggleMusic() { pref.music = !pref.music; save(); if (init()) { if (pref.music) startMusic(); else stopMusic(); } }
   };
@@ -556,7 +564,9 @@ function musSeg() {
   const on = SND.pref.music ? SND.pref.style : 'off';
   const html = opts.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === on}">${l}</button>`).join('');
   $('musSeg').innerHTML = html; $('musSeg2').innerHTML = html;
+  $('musVol').value = $('musVol2').value = SND.pref.vol;
 }
+for (const id of ['musVol', 'musVol2']) $(id).oninput = e => { SND.init(); SND.setVolume(e.target.value); $('musVol').value = $('musVol2').value = SND.pref.vol; };
 $('musSeg').onclick = $('musSeg2').onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; SND.setStyle(b.dataset.v); musSeg(); sndButtons(); };
 function sndButtons() {
   $('sfxBtn').setAttribute('aria-pressed', SND.pref.sfx); $('musBtn').setAttribute('aria-pressed', SND.pref.music);
@@ -1032,7 +1042,7 @@ const NET = (() => {
         const me = T.seats.find(x => x.uid === uid); if (me) me.pub = myPub;
         const priv = await db.collection('data/users/' + uid).doc('host-' + t).get();
         const saved = priv.exists ? priv.data() : null;
-        if (T.status !== 'waiting' && saved && saved.s) { s = JSON.parse(JSON.stringify(saved.s)); ME = 0; botAt = {}; sel = null; lastSeq = -1; }
+        if (T.status !== 'waiting' && saved && saved.s) { s = JSON.parse(JSON.stringify(saved.s)); ME = Math.max(0, s.players.findIndex(p => p.id === uid)); botAt = {}; sel = null; lastSeq = -1; }
         else T.status = 'waiting';
       } else {
         T = {status: 'waiting', hostId: uid, hostName: cfg.name, hostPub: myPub, opts: {passing: cfg.passing, trumpChange: cfg.trumpChange, turnSecs: 60}, speed: cfg.speed,
@@ -1100,9 +1110,9 @@ const NET = (() => {
   setInterval(() => { if (mode === 'host') publish(true); }, 120000); // keeps the table from looking abandoned
   function startGame() {
     if (mode !== 'host' || T.seats.length < 2) return;
-    const players = T.seats.map((x, k) => ({id: x.bot ? (x.botId || 'bot' + k) : x.uid, name: x.name, bot: !!x.bot}));
+    const players = shuffled(T.seats.map((x, k) => ({id: x.bot ? (x.botId || 'bot' + k) : x.uid, name: x.name, bot: !!x.bot})));
     s = D.newGame(players, T.opts, (Math.random() * 2 ** 31) | 0, Date.now(), lastIdiot()); s.gameId = Math.random().toString(36).slice(2, 10);
-    T.status = 'playing'; ME = 0; botAt = {}; sel = null; lastSeq = -1;
+    T.status = 'playing'; ME = Math.max(0, s.players.findIndex(p => p.id === uid)); botAt = {}; sel = null; lastSeq = -1;
     $('roomOv').hidden = true; $('overOv').hidden = true; $('setup').hidden = true;
     render(); publish(true);
   }
@@ -1273,7 +1283,7 @@ setInterval(() => {
 }, 120);
 
 function start(data) {
-  if (data && data.s) { s = data.s; cfg = Object.assign(cfg, data.cfg || {}); $('setup').hidden = true; render(); }
+  if (data && data.s) { s = data.s; ME = Math.max(0, s.players.findIndex(p => p.id === 'me')); cfg = Object.assign(cfg, data.cfg || {}); $('setup').hidden = true; render(); }
   else openSetup();
 }
 window.__idiot = {get s(){return s}, render};
