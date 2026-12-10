@@ -107,12 +107,14 @@
         if (!canAttackWith(s, p, a.card)) return { ok: false, why: "Can't play that" };
         take(P.hand, a.card); s.table.push({ a: a.card, d: null, by: p }); touch(s, now);
         log(s, `${P.name} ${s.table.length === 1 ? 'attacks' : 'adds'} ${label(a.card)}`);
+        checkOut(s, p);
         return { ok: true };
       }
       case 'defend': {
         if (!canDefendWith(s, p, a.i, a.card)) return { ok: false, why: "That doesn't beat it" };
         take(P.hand, a.card); s.table[a.i].d = a.card; s.table[a.i].dby = p; touch(s, now);
         log(s, `${P.name} beats ${label(s.table[a.i].a)} with ${label(a.card)}`);
+        checkOut(s, p);
         return { ok: true };
       }
       case 'pass': {
@@ -121,6 +123,7 @@
         take(P.hand, a.card); s.table.push({ a: a.card, d: null, by: p });
         s.attacker = p; s.defender = nt; touch(s, now);
         log(s, `${P.name} passes with ${label(a.card)} to ${s.players[nt].name}`);
+        checkOut(s, p);
         return { ok: true };
       }
       case 'take': {
@@ -143,6 +146,19 @@
       }
     }
     return { ok: false, why: 'Unknown action' };
+  }
+
+  // no draws: once the pile is empty, you are out the moment you play your last card.
+  // When only one player still holds cards, they are the Idiot, even mid-round.
+  function checkOut(s, p) {
+    const P = s.players[p];
+    if (s.deck.length || P.out || P.hand.length) return;
+    P.out = true; P.place = ++s.places; log(s, `${P.name} is out`);
+    const left = active(s);
+    if (left.length <= 1) {
+      s.phase = 'over'; s.durak = left.length ? left[0] : null; s.seq++;
+      log(s, s.durak === null ? 'Nobody is the Idiot' : `${s.players[s.durak].name} is the Idiot!`);
+    }
   }
 
   function placeTrump(s, pos, now) {

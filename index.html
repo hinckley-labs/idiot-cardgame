@@ -210,7 +210,7 @@ details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height
   <div class="panel">
     <h2>Idiot</h2>
     <p>A Durak-style card game for 2 to 6 players.</p>
-    <div class="row"><span>Your name</span><input type="text" id="nameIn" maxlength="16" value="You" autocomplete="nickname"></div>
+    <div class="row"><span>Your name</span><input type="text" id="nameIn" maxlength="16" value="" autocomplete="nickname"></div>
     <div class="seg tabs" id="tabs"><button type="button" data-tab="on" aria-pressed="true">Play online</button><button type="button" data-tab="bot" aria-pressed="false">Practice vs bots</button></div>
     <div id="onPane">
       <p class="kick" id="kickNote" role="status" hidden></p>
@@ -230,7 +230,7 @@ details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height
     <div class="row"><span>Music volume</span><input type="range" class="vol" id="musVol" min="0" max="100" step="1" aria-label="Music volume"></div>
     <div class="acts"><button id="resumeBtn" hidden>Back to game</button><button class="warn" id="quitBtn" hidden>Leave table</button></div>
     <details class="rules"><summary>How to play</summary>
-      <p>52 cards, 2 low, Ace high, 6 cards each. Seats are shuffled every game. The lowest trump leads the first game; after that, the last game's Idiot leads. Beat an attack with a higher card of the same suit or any trump. Anyone except the defender can throw in cards matching any rank on the table, including the defender's own cards: cover a 3 with a 6 and everyone may throw 6s. A defender faces at most 6 attacks, or fewer if they hold fewer than 6 cards. When everything is beaten, each attacker taps Done (or adds more); after 30 seconds the cards are discarded anyway. Play is real-time: tap fast to throw in. The defender can pick up at any moment. Then the beaten cards go to the discard pile and the defender attacks next. Draw back to 6, starting with the player to the defender's right and going around, so the defender draws last. The host can pause at any time, which stops every clock. When the pile is empty, players who run out of cards are safe. The last player holding cards is the Idiot.</p>
+      <p>52 cards, 2 low, Ace high, 6 cards each. Seats are shuffled every game. The lowest trump leads the first game; after that, the last game's Idiot leads. Beat an attack with a higher card of the same suit or any trump. Anyone except the defender can throw in cards matching any rank on the table, including the defender's own cards: cover a 3 with a 6 and everyone may throw 6s. A defender faces at most 6 attacks, or fewer if they hold fewer than 6 cards. When everything is beaten, each attacker taps Done (or adds more); after 30 seconds the cards are discarded anyway. Play is real-time: tap fast to throw in. The defender can pick up at any moment. Then the beaten cards go to the discard pile and the defender attacks next. Draw back to 6, starting with the player to the defender's right and going around, so the defender draws last. The host can pause at any time, which stops every clock. Once the pile is empty, you are out the moment you play your last card. There are no draws: the last player still holding cards is the Idiot, even if they could have beaten the final attack.</p>
     </details>
   </div>
 </div>
@@ -305,12 +305,15 @@ const BOT_NAMES = ['Sasha','Misha','Olya','Dima','Katya'];
 const SPEEDS = {Relaxed:[2200,3400],Normal:[1400,2400],Fast:[700,1300]};
 let ME = 0, mode = 'local';
 const SEATC = ['#e8b84a','#6fd0ff','#ff9ccf','#a6ec7a','#c8a8ff','#ffab6b'];
-let cfg = {name:'You', bots:3, speed:'Normal', passing:true, trumpChange:true, turn:0};
+// a random default name, so two people who never type one don't end up with the same name
+const randName = () => 'Player' + (100 + Math.floor(Math.random() * 900));
+let cfg = {name:randName(), bots:3, speed:'Normal', passing:true, trumpChange:true, turn:0};
 const TIMERS = [[0,'Off'],[15,'15s'],[30,'30s'],[45,'45s'],[60,'60s'],[90,'90s'],[120,'2 min']];
 function timerSeg(el, val, pick) { el.innerHTML = TIMERS.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === (val|0)}">${l}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.v); }; }
 let seenT = new Set(), seenH = new Set();
 let s = null, sel = null, lastSeq = -1, botAt = {}, botSeq = -1, takeWait = {}, placePos = 0;
 try { Object.assign(cfg, JSON.parse(localStorage.getItem('idiot.cfg') || '{}')); } catch (e) {}
+if (!cfg.name || cfg.name === 'You' || cfg.name === 'Player') { cfg.name = randName(); try { localStorage.setItem('idiot.cfg', JSON.stringify(cfg)); } catch (e) {} }
 
 function seg(el, opts, key) {
   el.innerHTML = opts.map(o => `<button type="button" data-v="${o}" aria-pressed="${String(cfg[key]) === String(o)}">${o}</button>`).join('');
@@ -331,7 +334,7 @@ const shuffled = a => { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { 
 const lastIdiot = () => s && s.phase === 'over' && s.durak !== null && s.players[s.durak] ? s.players[s.durak].id : null;
 function deal() {
   if (mode !== 'local') { toast('Leave your online table first'); return; }
-  cfg.name = $('nameIn').value.trim().slice(0,16) || 'You';
+  cfg.name = $('nameIn').value.trim().slice(0,16) || randName();
   cfg.passing = $('optPass').checked; cfg.trumpChange = $('optTrump').checked;
   try { localStorage.setItem('idiot.cfg', JSON.stringify(cfg)); } catch (e) {}
   const players = shuffled([{id:'me', name:cfg.name}].concat(BOT_NAMES.slice(0, cfg.bots).map((n,i) => ({id:'bot'+i, name:n, bot:true}))));
@@ -1054,8 +1057,12 @@ const NET = (() => {
   }
   function onJoin(m) {
     if (mode !== 'host' || !m.by || m.by === uid) return;
-    const d = m.data || {}, name = clean(d.name) || 'Player', pub = typeof d.pub === 'string' && d.pub.length < 200 ? d.pub : null;
+    const d = m.data || {}, pub = typeof d.pub === 'string' && d.pub.length < 200 ? d.pub : null;
     const seat = T.seats.find(x => x.uid === m.by);
+    // no two seats share a name: a repeat gets a number added
+    const taken = new Set(T.seats.filter(x => x.uid !== m.by).map(x => String(x.name).toLowerCase()));
+    let name = (clean(d.name) || 'Player').slice(0, 16);
+    for (let k = 2; taken.has(name.toLowerCase()); k++) name = (clean(d.name) || 'Player').slice(0, 13) + ' ' + k;
     if (seat) { seat.pub = pub; if (T.status === 'waiting') seat.name = name; if (s) { const P = s.players.find(p => p.id === m.by); if (P && P.sub) { P.bot = false; P.sub = false; s.seq++; } } }
     else if (T.status === 'waiting' && T.seats.length < 6) T.seats.push({uid: m.by, name, bot: false, pub});
     else { rm.emit('rej', {to: m.by, why: T.status === 'waiting' ? 'That table is full' : 'That game already started'}).catch(() => {}); return; }
@@ -1133,7 +1140,8 @@ const NET = (() => {
   async function join(t) {
     if (mode !== 'local') return;
     $('kickNote').hidden = true;
-    cfg.name = clean($('nameIn').value) || 'Player';
+    cfg.name = clean($('nameIn').value) || randName();
+    try { localStorage.setItem('idiot.cfg', JSON.stringify(cfg)); } catch (e) {}
     tid = t; mode = 'client'; T = JSON.parse(JSON.stringify(tables[t] || {})); hostOn = true;
     try { await enter(); } catch (e) { toast("Couldn't join that table"); exit(); return; }
     sendJoin(); showRoom();
