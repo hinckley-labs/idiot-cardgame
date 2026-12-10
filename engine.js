@@ -9,8 +9,9 @@
   const rank = c => Math.floor(c / 4) + 2;
   const suit = c => c % 4;
   const label = c => (RANKS[rank(c)] || String(rank(c))) + SUITS[suit(c)];
-  const BITO_GRACE = 900;      // ms after last change before an automatic bito when nobody can add
-  const BITO_TIMEOUT = 30000;  // ms after the last card before bito if some attacker never says Done
+  const BITO_GRACE = 2500;     // ms the beaten cards sit on the table before they're discarded, so everyone sees them
+  const TAKE_GRACE = 1500;     // ms the cards sit before a defender who's picking up gathers them in
+  const BITO_TIMEOUT = 30000;  // ms after the last card before bito (or a pick-up) if some attacker never says Done
   const PLACE_TIMEOUT = 20000; // ms for a human to place a new trump card
 
   function rng(seed) {
@@ -28,8 +29,9 @@
       players: players.map(p => ({ id: p.id, name: p.name, bot: !!p.bot, hand: [], out: false, place: 0 })),
       deck: [], discard: 0, table: [], trump: 0, faceUp: null,
       phase: 'play', lead: 0, attacker: 0, defender: 1, done: [], lastChange: now,
-      pending: null, drawQueue: [], durak: null, places: 0, log: [], round: 1
+      pending: null, drawQueue: [], durak: null, places: 0, log: [], round: 1, taking: false
     };
+    s.stats = s.players.map(newStats);
     for (let k = 0; k < 6; k++) for (const p of s.players) p.hand.push(deck.shift());
     const fu = deck.shift();
     s.trump = suit(fu); s.faceUp = fu;
@@ -50,6 +52,9 @@
     return s;
   }
 
+  // per-game tallies for the session summary
+  const newStats = () => ({ att: 0, beat: 0, held: 0, took: 0, cards: 0, max: 0, pass: 0, trump: 0 });
+  const st = (s, p) => { if (!s.stats) s.stats = s.players.map(newStats); return s.stats[p]; };
   function log(s, msg) { s.log.push(msg); if (s.log.length > 40) s.log.shift(); }
   const active = s => s.players.map((p, i) => i).filter(i => !s.players[i].out);
   function nextActive(s, i, skip = -1) {
@@ -60,7 +65,7 @@
   function startRound(s, att, now) {
     if (s.players[att].out) att = nextActive(s, att);
     s.lead = att; s.attacker = att; s.defender = nextActive(s, att);
-    s.table = []; s.done = s.players.map(() => false); s.phase = 'play'; s.lastChange = now; s.seq++;
+    s.table = []; s.done = s.players.map(() => false); s.phase = 'play'; s.taking = false; s.lastChange = now; s.seq++;
   }
   function touch(s, now) { s.lastChange = now; s.done = s.players.map(() => false); s.seq++; }
 
@@ -79,13 +84,13 @@
     return tableRanks(s).has(rank(c));
   }
   function canDefendWith(s, p, i, c) {
-    if (s.phase !== 'play' || p !== s.defender) return false;
+    if (s.phase !== 'play' || p !== s.defender || s.taking) return false;
     const t = s.table[i];
     return !!t && t.d === null && s.players[p].hand.includes(c) && beats(s, c, t.a);
   }
   function passTarget(s) { return nextActive(s, s.defender); }
   function canPassWith(s, p, c) {
-    if (!s.opts.passing || s.phase !== 'play' || p !== s.defender || !s.table.length) return false;
+    if (!s.opts.passing || s.phase !== 'play' || p !== s.defender || s.taking || !s.table.length) return false;
     if (s.table.some(t => t.d !== null) || !s.players[p].hand.includes(c)) return false;
     if (rank(c) !== rank(s.table[0].a) || s.table.length + 1 > 6) return false;
     const nt = passTarget(s);
@@ -106,6 +111,7 @@
       case 'attack': {
         if (!canAttackWith(s, p, a.card)) return { ok: false, why: "Can't play that" };
         take(P.hand, a.card); s.table.push({ a: a.card, d: null, by: p }); touch(s, now);
+        st(s, p).att++; if (suit(a.card) === s.trump) st(s, p).trump++;
         log(s, `${P.name} ${s.table.length === 1 ? 'attacks' : 'adds'} ${label(a.card)}`);
         checkOut(s, p);
         return { ok: true };
@@ -113,6 +119,7 @@
       case 'defend': {
         if (!canDefendWith(s, p, a.i, a.card)) return { ok: false, why: "That doesn't beat it" };
         take(P.hand, a.card); s.table[a.i].d = a.card; s.table[a.i].dby = p; touch(s, now);
+        st(s, p).beat++; if (suit(a.card) === s.trump) st(s, p).trump++;
         log(s, `${P.name} beats ${label(s.table[a.i].a)} with ${label(a.card)}`);
         checkOut(s, p);
         return { ok: true };
@@ -122,16 +129,18 @@
         const nt = passTarget(s);
         take(P.hand, a.card); s.table.push({ a: a.card, d: null, by: p });
         s.attacker = p; s.defender = nt; touch(s, now);
+        st(s, p).pass++; if (suit(a.card) === s.trump) st(s, p).trump++;
         log(s, `${P.name} passes with ${label(a.card)} to ${s.players[nt].name}`);
         checkOut(s, p);
         return { ok: true };
       }
       case 'take': {
+        // the defender only says they will pick up: the others still get to throw in,
+        // and the cards are gathered once every attacker is Done (or the 30-second limit runs out)
         if (s.phase !== 'play' || p !== s.defender || undefended(s) === 0) return { ok: false, why: 'Nothing to take' };
-        const cards = s.table.flatMap(t => t.d === null ? [t.a] : [t.a, t.d]);
-        P.hand.push(...cards);
-        log(s, `${P.name} picks up ${cards.length} card${cards.length > 1 ? 's' : ''}`);
-        endRound(s, false, now);
+        if (s.taking) return { ok: false, why: 'Already picking up' };
+        s.taking = true; touch(s, now);
+        log(s, `${P.name} will pick up`);
         return { ok: true };
       }
       case 'done': {
@@ -169,12 +178,20 @@
     s.phase = 'drawing'; continueDraw(s, now);
   }
 
+  function gather(s, now) {
+    const P = s.players[s.defender], cards = s.table.flatMap(t => t.d === null ? [t.a] : [t.a, t.d]);
+    P.hand.push(...cards);
+    const S = st(s, s.defender); S.took++; S.cards += cards.length; S.max = Math.max(S.max, cards.length);
+    log(s, `${P.name} picks up ${cards.length} card${cards.length > 1 ? 's' : ''}`);
+    endRound(s, false, now);
+  }
+
   function endRound(s, beaten, now) {
     if (beaten) {
-      s.discard += s.table.length * 2;
+      s.discard += s.table.length * 2; st(s, s.defender).held++;
       log(s, `${s.players[s.defender].name} beat everything. Cards discarded`);
     }
-    s.table = []; s.phase = 'drawing';
+    s.table = []; s.phase = 'drawing'; s.taking = false;
     s.nextLead = beaten ? s.defender : nextActive(s, s.defender);
     // drawing order: start with the player to the defender's right and go all the way round,
     // so the defender (who beat or picked up) draws last. Seats run left-wise with index, so right is index - 1.
@@ -227,6 +244,15 @@
       return false;
     }
     if (s.phase !== 'play') return false;
+    // bito needs every attacker who still holds cards to say Done (we never peek at hands to skip them),
+    // unless the table is full, which everyone can see. The same goes for a defender who's picking up.
+    const idle = now - s.lastChange;
+    const eligible = active(s).filter(i => i !== s.defender && s.players[i].hand.length > 0);
+    const settled = !canAddAttack(s) || eligible.every(i => s.done[i]);
+    if (s.taking) {
+      if ((settled && idle >= TAKE_GRACE) || idle >= BITO_TIMEOUT) { gather(s, now); return true; }
+      return false;
+    }
     // turn timer: a leader who doesn't lead plays their lowest card, a defender who doesn't answer picks up
     const T = s.opts.turnSecs * 1000;
     if (T && now - s.lastChange >= T) {
@@ -239,11 +265,6 @@
       }
     }
     if (!s.table.length || undefended(s) > 0) return false;
-    const idle = now - s.lastChange;
-    // bito needs every attacker who still holds cards to say Done (we never peek at hands to skip them),
-    // unless the table is full, which everyone can see
-    const eligible = active(s).filter(i => i !== s.defender && s.players[i].hand.length > 0);
-    const settled = !canAddAttack(s) || eligible.every(i => s.done[i]);
     if ((settled && idle >= BITO_GRACE) || idle >= BITO_TIMEOUT) { endRound(s, true, now); return true; }
     return false;
   }
@@ -263,7 +284,7 @@
     if (s.phase !== 'play') return null;
     const sorted = [...P.hand].sort((a, b) => value(s, a) - value(s, b));
     if (p === s.defender) {
-      if (!s.table.length) return null;
+      if (!s.table.length || s.taking) return null;
       const passes = sorted.filter(c => canPassWith(s, p, c));
       if (passes.length && (suit(passes[0]) !== s.trump || deckLeft < 4)) return { type: 'pass', card: passes[0] };
       const open = s.table.map((t, i) => ({ t, i })).filter(x => x.t.d === null)
@@ -284,7 +305,9 @@
     if (!s.table.length) {
       if (p !== s.attacker) return null;
       const nonTrump = sorted.filter(c => suit(c) !== s.trump);
-      const c = (nonTrump[0] !== undefined ? nonTrump : sorted)[0];
+      const pool = nonTrump[0] !== undefined ? nonTrump : sorted;
+      // with the pile empty, sometimes lead something else, so bots can't pass the same card round forever
+      const c = deckLeft === 0 && sorted.length > 1 && Math.random() < .35 ? sorted[Math.floor(Math.random() * sorted.length)] : pool[0];
       return c === undefined ? null : { type: 'attack', card: c };
     }
     if (s.done[p]) return null;
@@ -292,7 +315,7 @@
     const late = deckLeft === 0;
     const throwable = sorted.filter(c => canAttackWith(s, p, c) && (late || (suit(c) !== s.trump && rank(c) <= 11)));
     if (throwable.length) return { type: 'attack', card: throwable[0] };
-    if (undefended(s) === 0) return { type: 'done' };
+    if (s.taking || undefended(s) === 0) return { type: 'done' };
     return null;
   }
 
@@ -306,8 +329,8 @@
     };
   }
 
-  const turnDeadline = s => (!s.paused && s.phase === 'play' && s.opts.turnSecs && (!s.table.length || undefended(s) > 0)) ? s.lastChange + s.opts.turnSecs * 1000 : null;
-  const bitoDeadline = s => (!s.paused && s.phase === 'play' && s.table.length && undefended(s) === 0) ? s.lastChange + BITO_TIMEOUT : null;
+  const turnDeadline = s => (!s.paused && s.phase === 'play' && s.opts.turnSecs && !s.taking && (!s.table.length || undefended(s) > 0)) ? s.lastChange + s.opts.turnSecs * 1000 : null;
+  const bitoDeadline = s => (!s.paused && s.phase === 'play' && s.table.length && (s.taking || undefended(s) === 0)) ? s.lastChange + BITO_TIMEOUT : null;
   // pausing freezes every clock: on resume the timers pick up where they stopped
   function setPaused(s, on, now = Date.now(), who) {
     if (s.phase === 'over' || !!s.paused === !!on) return false;

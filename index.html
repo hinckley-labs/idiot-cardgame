@@ -44,6 +44,25 @@ button:disabled{opacity:.4;cursor:default}
 .gauge i{flex:1;max-width:10px;border-radius:2px;background:linear-gradient(#a8232b,#6e1219)}
 .gauge i.fu{background:var(--card);box-shadow:0 0 0 2px var(--brass);max-width:14px}
 .gauge i.sel{background:var(--brass)}
+.tcard{font:700 19px/1 "Barlow Condensed";background:var(--card);color:var(--blk);border-radius:5px;padding:5px 6px;box-shadow:0 0 0 2px var(--brass);white-space:nowrap}
+.tcard.r{color:var(--red)}
+.tcard[hidden]{display:none}
+#placeGauge{cursor:pointer;touch-action:none;padding:4px 0}
+#placeGauge i{transition:background .1s}
+#placeGauge:hover i:hover{background:#e8b84a99}
+#placeGauge i.sel{box-shadow:0 0 0 2px var(--brass);max-width:14px}
+.stbl{width:100%;border-collapse:collapse;font:500 15px Barlow;margin:4px 0 14px}
+.stbl th{font:700 13px "Barlow Condensed";letter-spacing:.04em;color:var(--dim);text-align:right;padding:4px 6px;border-bottom:1px solid #ffffff22}
+.stbl td{text-align:right;padding:5px 6px;border-bottom:1px solid #ffffff10}
+.stbl th:first-child,.stbl td:first-child{text-align:left}
+.stbl tr.top td{color:var(--brass);font-weight:700}
+.sx{margin:0 0 6px!important}
+.sx b{color:var(--brass)}
+.awards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px}
+.aw{background:#0003;border:1px solid #ffffff14;border-radius:10px;padding:8px 10px}
+.aw small{display:block;font:700 12px "Barlow Condensed";letter-spacing:.08em;text-transform:uppercase;color:var(--brass)}
+.aw b{display:block;font:600 17px Barlow;margin:2px 0}
+.aw span{font-size:13px;color:var(--dim)}
 .bar .sp{display:flex;gap:8px;align-items:center;margin-left:auto}
 .ico{display:inline-flex;align-items:center;gap:6px;padding:0 12px}
 .ico svg{width:20px;height:20px}
@@ -184,7 +203,7 @@ details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height
 <div class="app">
   <header class="bar">
     <h1>Idiot <small>a Durak-style game</small></h1>
-    <div class="trump"><b id="trumpSuit">♥</b><span>trump</span></div>
+    <div class="trump"><b id="trumpSuit">♥</b><span class="tcard" id="trumpCard" hidden></span><span id="trumpTxt">trump</span></div>
     <div class="pile"><div class="lbl" id="pileLbl">Draw pile</div><div class="gauge" id="gauge"></div></div>
     <div class="sp"><span class="trump" id="discard">Discard 0</span><button class="ico" id="chatBtn" hidden title="Table chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chat</span><em class="badge" id="chatBadge" hidden></em></button><button class="ico" id="sortBtn" aria-expanded="false" title="Sort your hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15M3.5 15.5 7 19l3.5-3.5M17 20V5m-3.5 3.5L17 5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sort</span></button><button class="ico" id="sfxBtn" aria-pressed="true" title="Sound effects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Sound on</span></button><button class="ico" id="musBtn" aria-pressed="true" aria-expanded="false" title="Background music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.7" fill="currentColor"/><circle cx="17.5" cy="15.5" r="2.7" fill="currentColor"/></svg><span>Music on</span></button><button class="ico" id="pauseBtn" hidden title="Pause the game"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg><span>Pause</span></button><button id="newBtn">Menu</button></div>
   </header>
@@ -224,13 +243,13 @@ details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height
       <div class="row"><span>Turn timer</span><div class="seg" id="tmSeg"></div></div>
       <label class="chk"><input type="checkbox" id="optPass" checked><span>Passing<small>Defender can pass the attack on with a card of the same rank, before beating anything.</small></span></label>
       <label class="chk"><input type="checkbox" id="optTrump" checked><span>Moving trump<small>The face-up trump card is hidden in the pile. Whoever draws it flips the next card as the new trump and places it anywhere in the pile.</small></span></label>
-      <div class="acts"><button class="pri" id="dealBtn">Deal</button></div>
+      <div class="acts"><button class="pri" id="dealBtn">Start Game</button></div>
     </div>
     <div class="row" style="margin-top:16px"><span>Music (tap to preview)</span><div class="seg" id="musSeg"></div></div>
     <div class="row"><span>Music volume</span><input type="range" class="vol" id="musVol" min="0" max="100" step="1" aria-label="Music volume"></div>
     <div class="acts"><button id="resumeBtn" hidden>Back to game</button><button class="warn" id="quitBtn" hidden>Leave table</button></div>
     <details class="rules"><summary>How to play</summary>
-      <p>52 cards, 2 low, Ace high, 6 cards each. Seats are shuffled every game. The lowest trump leads the first game; after that, the last game's Idiot leads. Beat an attack with a higher card of the same suit or any trump. Anyone except the defender can throw in cards matching any rank on the table, including the defender's own cards: cover a 3 with a 6 and everyone may throw 6s. A defender faces at most 6 attacks, or fewer if they hold fewer than 6 cards. When everything is beaten, each attacker taps Done (or adds more); after 30 seconds the cards are discarded anyway. Play is real-time: tap fast to throw in. The defender can pick up at any moment. Then the beaten cards go to the discard pile and the defender attacks next. Draw back to 6, starting with the player to the defender's right and going around, so the defender draws last. The host can pause at any time, which stops every clock. Once the pile is empty, you are out the moment you play your last card. There are no draws: the last player still holding cards is the Idiot, even if they could have beaten the final attack.</p>
+      <p>52 cards, 2 low, Ace high, 6 cards each. Seats are shuffled every game. The lowest trump leads the first game; after that, the last game's Idiot leads. Beat an attack with a higher card of the same suit or any trump. Anyone except the defender can throw in cards matching any rank on the table, including the defender's own cards: cover a 3 with a 6 and everyone may throw 6s. A defender faces at most 6 attacks, or fewer if they hold fewer than 6 cards. When everything is beaten, each attacker taps Done (or adds more); after 30 seconds the cards are discarded anyway. Play is real-time: tap fast to throw in. The defender can choose to pick up at any moment, but the others still get to throw in: the cards are gathered once every attacker taps Done, or after 30 seconds. When everything is beaten, the cards stay on the table a moment so everyone sees them; then the beaten cards go to the discard pile and the defender attacks next. Draw back to 6, starting with the player to the defender's right and going around, so the defender draws last. The host can pause at any time, which stops every clock. Once the pile is empty, you are out the moment you play your last card. There are no draws: the last player still holding cards is the Idiot, even if they could have beaten the final attack.</p>
     </details>
   </div>
 </div>
@@ -263,7 +282,7 @@ details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height
 <div class="ov" id="placeOv" hidden>
   <div class="panel">
     <h2>New trump</h2>
-    <p>You drew the trump card. The next card is flipped and is now trump. Choose where it goes in the pile.</p>
+    <p>You drew the trump card. The next card is flipped and is now trump. Tap a spot in the pile below (or drag the slider) to choose where it goes.</p>
     <div class="big"><div id="placeCard"></div><div><div class="lbl" id="placePos" style="font:700 20px Barlow Condensed"></div><div class="note" id="placeTimer"></div></div></div>
     <div class="gauge" id="placeGauge" style="height:30px"></div>
     <input type="range" id="placeRange" min="0" max="10" value="10" aria-label="Position in pile">
@@ -275,8 +294,18 @@ details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height
   <div class="panel">
     <h2 id="overTitle"></h2>
     <p id="overText"></p>
+    <div id="overSess"></div>
     <div class="chatbox inroom" id="overChat" hidden><h3>Table chat</h3><div class="chatlist" aria-live="polite"></div><form class="chatform"><input type="text" maxlength="200" placeholder="Say something…" aria-label="Chat message" autocomplete="off"><button type="submit">Send</button></form></div>
     <div class="acts"><button class="pri" id="againBtn">Play again</button><button id="setupBtn">Change setup</button></div>
+  </div>
+</div>
+<div class="ov" id="sessOv" hidden>
+  <div class="panel">
+    <h2>Session summary</h2>
+    <p id="sessSub"></p>
+    <div class="awards" id="sessAwards"></div>
+    <div id="sessTable"></div>
+    <div class="acts"><button class="pri" id="sessDone">Done</button></div>
   </div>
 </div>
 <div class="pop chatbox" id="chatPop" hidden><h3>Table chat</h3><div class="chatlist" aria-live="polite"></div><form class="chatform"><input type="text" maxlength="200" placeholder="Say something…" aria-label="Chat message" autocomplete="off"><button type="submit">Send</button></form><div class="acts"><button id="chatClose">Close</button></div></div>
@@ -612,7 +641,7 @@ function doAct(a) {
 function clickHand(c) {
   if (!s || s.phase !== 'play') return;
   const o = myOptions(c);
-  if (!o.length) { toast(s.defender === ME ? "That card can't beat or pass" : s.table.length ? 'Only ranks already on the table' : 'Wait for the attack'); return; }
+  if (!o.length) { toast(s.defender === ME && s.taking ? "You're picking up" : s.defender === ME ? "That card can't beat or pass" : s.table.length ? 'Only ranks already on the table' : 'Wait for the attack'); return; }
   if (o.length === 1) return doAct(o[0]);
   sel = sel === c ? null : c; render();
 }
@@ -631,6 +660,62 @@ function tickClock() {
   const sec = Math.max(0, Math.ceil(ti.left / 1000)); if (el.textContent === sec + 's') return;
   el.textContent = sec + 's'; el.classList.toggle('low', sec <= 5);
   if (sec <= 5 && sec > 0) SND.play('tick');
+}
+// ---------- session summary: running tallies for everyone who sat at this table, game after game ----------
+const newSess = () => ({games: 0, start: Date.now(), rounds: 0, long: 0, gid: null, sk: null, skn: 0, best: null, p: {}});
+let localSess = newSess();
+const sessNow = () => mode === 'local' ? localSess : NET.sess();
+const SK = ['att','beat','held','took','cards','pass','trump'];
+function noteGame() {
+  if (!s || s.phase !== 'over' || mode === 'client') return;
+  const S = mode === 'local' ? localSess : NET.sess(true); if (!S) return;
+  const gid = String(s.gameId || s.seed); if (S.gid === gid) return;
+  S.gid = gid; S.games++; S.rounds += s.round; S.long = Math.max(S.long, s.round);
+  const idiot = s.durak === null ? null : s.players[s.durak];
+  if (idiot && S.sk === idiot.id) S.skn++; else { S.sk = idiot ? idiot.id : null; S.skn = idiot ? 1 : 0; }
+  if (idiot && (!S.best || S.skn > S.best.k)) S.best = {n: idiot.name, k: S.skn};
+  s.players.forEach((P, i) => {
+    const e = S.p[P.id] || (S.p[P.id] = {n: P.name, g: 0, i: 0, w: 0, max: 0, att: 0, beat: 0, held: 0, took: 0, cards: 0, pass: 0, trump: 0});
+    const t = (s.stats && s.stats[i]) || {};
+    e.n = P.name; e.g++; if (i === s.durak) e.i++; if (P.place === 1) e.w++;
+    SK.forEach(k => { e[k] += t[k] || 0; }); e.max = Math.max(e.max, t.max || 0);
+  });
+}
+const sessList = S => Object.values((S && S.p) || {}).filter(e => e.g);
+// everyone tied for the top of a stat, or nobody if the top is zero
+function leaders(S, f) { const L = sessList(S); const top = Math.max(0, ...L.map(f)); return top > 0 ? {top, names: L.filter(e => f(e) === top).map(e => e.n)} : null; }
+const andList = a => a.length < 2 ? a[0] || '' : a.slice(0, -1).join(', ') + ' & ' + a[a.length - 1];
+function sessTable(S) {
+  const L = sessList(S).sort((a, b) => b.i - a.i || a.w - b.w || b.cards - a.cards), big = leaders(S, e => e.i);
+  return `<table class="stbl"><thead><tr><th>Player</th><th>Games</th><th>Idiot</th><th>Out 1st</th><th>Picked up</th></tr></thead><tbody>`
+    + L.map(e => `<tr class="${big && e.i === big.top ? 'top' : ''}"><td>${esc(e.n)}</td><td>${e.g}</td><td>${e.i}</td><td>${e.w}</td><td>${e.cards}</td></tr>`).join('') + '</tbody></table>';
+}
+function sessHTML(S) {
+  if (!S || !S.games) return '';
+  const big = leaders(S, e => e.i);
+  const line = S.games === 1 ? 'First game of the session.' : big ? `Game ${S.games} of the session. Biggest Idiot so far: <b>${esc(andList(big.names))}</b> (${big.top} of ${S.games})` : `Game ${S.games} of the session.`;
+  return `<p class="sx">${line}</p>` + sessTable(S);
+}
+function showSummary(S) {
+  if (!S || !S.games) return;
+  const mins = Math.max(1, Math.round((Date.now() - S.start) / 60000));
+  $('sessSub').textContent = `${S.games} game${S.games === 1 ? '' : 's'} · ${S.rounds} rounds · ${mins < 60 ? mins + ' min' : Math.floor(mins / 60) + ' h ' + (mins % 60) + ' min'}`;
+  const aw = [], add = (title, r, what) => { if (r) aw.push(`<div class="aw"><small>${title}</small><b>${esc(andList(r.names))}</b><span>${what(r.top)}</span></div>`); };
+  const pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  add('Biggest Idiot', leaders(S, e => e.i), k => `the Idiot ${k} of ${S.games} games`);
+  add('Champion', leaders(S, e => e.w), k => `first out ${pl(k, 'time')}`);
+  add('Vacuum cleaner', leaders(S, e => e.cards), k => `${pl(k, 'card')} picked up`);
+  add('Biggest haul', leaders(S, e => e.max), k => `${pl(k, 'card')} in one pick-up`);
+  add('Brick wall', leaders(S, e => e.held), k => `beat off ${pl(k, 'attack')}`);
+  add('Hot potato', leaders(S, e => e.pass), k => `passed ${pl(k, 'attack')} along`);
+  add('Trump spender', leaders(S, e => e.trump), k => `${pl(k, 'trump')} played`);
+  add('Aggressor', leaders(S, e => e.att), k => `${pl(k, 'card')} thrown in`);
+  if (S.best && S.best.k > 1) aw.push(`<div class="aw"><small>Idiot streak</small><b>${esc(S.best.n)}</b><span>${S.best.k} games in a row</span></div>`);
+  const clean = sessList(S).filter(e => e.g === S.games && !e.i).map(e => e.n);
+  if (S.games > 1 && clean.length) aw.push(`<div class="aw"><small>Never the Idiot</small><b>${esc(andList(clean))}</b><span>every game, safe</span></div>`);
+  $('sessAwards').innerHTML = aw.join('');
+  $('sessTable').innerHTML = sessTable(S);
+  $('sessOv').hidden = false;
 }
 function sweepCards(sw) {
   if (matchMedia('(prefers-reduced-motion: reduce)').matches || !sw.cards.length) return;
@@ -687,6 +772,7 @@ function drawCards(plan, myNew, delay) {
 }
 function render() {
   if (!s) { $('pauseOv').hidden = true; $('pauseBtn').hidden = true; return; }
+  noteGame();
   { const live = s.phase !== 'over', host = mode !== 'client';
     $('pauseBtn').hidden = !(live && host);
     $('pauseBtn').querySelector('span').textContent = s.paused ? 'Resume' : 'Pause';
@@ -699,8 +785,11 @@ function render() {
   const me = s.players[ME];
   $('trumpSuit').textContent = D.SUITS[s.trump] + '︎';
   $('trumpSuit').style.color = s.trump === 1 || s.trump === 2 ? 'var(--red)' : 'var(--blk)';
-  const fd = s.faceUp === null ? null : s.deck.indexOf(s.faceUp);
-  $('pileLbl').textContent = s.deck.length ? `Draw pile: ${s.deck.length} left` + (fd === null ? (s.opts.trumpChange ? ', trump card drawn' : '') : `, trump card ${fd === s.deck.length-1 ? 'at the bottom' : (fd+1) + ' from the top'}`) : 'Draw pile empty';
+  const fd = s.faceUp === null || s.faceUp < 0 ? null : s.deck.indexOf(s.faceUp);
+  const fuLbl = fd === null || fd < 0 ? '' : D.label(s.faceUp) + '\uFE0E';
+  $('pileLbl').textContent = s.deck.length ? `Draw pile: ${s.deck.length} left` + (!fuLbl ? (s.opts.trumpChange ? ', trump card drawn' : '') : `, ${fuLbl} face up ${fd === s.deck.length-1 ? 'at the bottom' : (fd+1) + ' from the top'}`) : 'Draw pile empty';
+  $('trumpCard').hidden = !fuLbl; $('trumpCard').textContent = fuLbl; $('trumpCard').classList.toggle('r', s.trump === 1 || s.trump === 2);
+  $('trumpTxt').textContent = fuLbl ? 'trump, face up in the pile' : 'trump';
   gauge($('gauge'), s.deck.length, fd);
   $('discard').textContent = `Discard ${s.discard}`;
 
@@ -709,7 +798,7 @@ function render() {
   const playing = s.phase === 'play';
   $('seats').innerHTML = s.players.map((P,i) => {
     const q = seatAt(i), def = playing && i === s.defender, att = playing && i === s.attacker;
-    const tag = P.out ? 'Safe, out #' + P.place : mode !== 'local' && !P.bot && i !== ME && !NET.online(P.id) ? 'Offline' : def ? 'Defending' : playing && s.table.length && !P.hand.length ? 'No cards' : playing && s.table.length && s.done[i] ? 'Done' : att ? (s.table.length ? 'Attacking' : 'Leading') : playing && s.table.length ? (D.undefended(s) ? 'Can throw in' : 'Deciding…') : '';
+    const tag = P.out ? 'Safe, out #' + P.place : mode !== 'local' && !P.bot && i !== ME && !NET.online(P.id) ? 'Offline' : def ? (s.taking ? 'Picking up' : 'Defending') : playing && s.table.length && !P.hand.length ? 'No cards' : playing && s.table.length && s.done[i] ? 'Done' : att ? (s.table.length ? 'Attacking' : 'Leading') : playing && s.table.length ? (D.undefended(s) ? 'Can throw in' : 'Deciding…') : '';
     return `<div class="seat${def?' def':''}${att?' att':''}${P.out?' out':''}${i===ME?' me':''}" data-seat="${i}" style="left:${(q.x*100).toFixed(2)}%;top:${(q.y*100).toFixed(2)}%;--sc:${SEATC[i]}">
       <div class="nm">${esc(P.name)}</div>
       ${i===ME ? `<div class="ct">${P.hand.length} card${P.hand.length===1?'':'s'}</div>` : `<div class="fan">${Array.from({length:Math.min(P.hand.length,7)},()=>'<div class="back"></div>').join('')}<em>${P.hand.length}</em></div>`}
@@ -768,22 +857,23 @@ function render() {
   else if (me.out) m = 'You are safe. Watching the rest.';
   else if (s.defender === ME) {
     you = true;
-    m = !s.table.length ? 'You are defending. Get ready.' : open ? (sel !== null ? 'Tap a gold-ringed card to beat it' + (D.canPassWith(s,ME,sel)?', or pass':'') : 'Defend: tap a card to beat an attack' + (s.opts.passing && s.table.every(t=>t.d===null)?', or a same-rank card to pass':'')) : 'All beaten. Waiting for throw-ins…';
-    if (open) b.push(`<button class="warn" data-a="take">Take ${s.table.reduce((n,t)=>n+(t.d===null?1:2),0)}</button>`);
+    m = !s.table.length ? 'You are defending. Get ready.' : s.taking ? 'You are picking up. The others can still throw in until they are all done.' : open ? (sel !== null ? 'Tap a gold-ringed card to beat it' + (D.canPassWith(s,ME,sel)?', or pass':'') : 'Defend: tap a card to beat an attack' + (s.opts.passing && s.table.every(t=>t.d===null)?', or a same-rank card to pass':'')) : 'All beaten. Waiting for throw-ins…';
+    if (open && !s.taking) b.push(`<button class="warn" data-a="take">Pick up ${s.table.reduce((n,t)=>n+(t.d===null?1:2),0)}</button>`);
     if (sel !== null && D.canPassWith(s, ME, sel)) b.push(`<button class="pri" data-a="pass">Pass to ${esc(s.players[D.passTarget(s)].name)}</button>`);
   } else if (!s.table.length) { you = s.attacker === ME; m = you ? 'Your attack: tap any card' : `${esc(s.players[s.attacker].name)} is leading`; }
   else {
     const can = D.canThrowAny(s, ME), dn = esc(s.players[s.defender].name);
     you = !s.done[ME] && me.hand.length > 0;
-    if (!me.hand.length) m = open ? `${dn} is defending` : 'Waiting for the others…';
-    else if (s.done[ME]) m = open ? `You are done adding. ${dn} is defending` : 'You are done. Waiting for the others…';
+    if (!me.hand.length) m = s.taking ? `${dn} is picking up` : open ? `${dn} is defending` : 'Waiting for the others…';
+    else if (s.done[ME]) m = s.taking ? `You are done. ${dn} picks up when everyone is done` : open ? `You are done adding. ${dn} is defending` : 'You are done. Waiting for the others…';
+    else if (s.taking) m = can ? `${dn} is picking up. Throw in ${ranks}, or tap Done` : `${dn} is picking up. Tap Done if you won't add`;
     else if (open) m = can ? `Throw in ${ranks}, or tap Done` : `${dn} is defending. Tap Done if you won't add`;
     else m = can ? `${dn} beat everything. Throw in ${ranks}, or tap Done` : `${dn} beat everything. Add a card or tap Done`;
-    if (you) b.push(`<button class="pri" data-a="done">${open ? 'Done adding' : 'Done'}</button>`);
+    if (you) b.push(`<button class="pri" data-a="done">${open && !s.taking ? 'Done adding' : 'Done'}</button>`);
   }
   if (s.phase === 'play' && !me.out) m += cap;
   { const ti = turnInfo(); if (ti && ti.who === ME && s.phase === 'play') m += ' · <span class="clk" id="clk"></span>'; }
-  if (D.bitoDeadline(s)) m += ' · discard in <span class="clk" id="bclk"></span>';
+  if (D.bitoDeadline(s)) m += (s.taking ? ' · picks up in' : ' · discard in') + ' <span class="clk" id="bclk"></span>';
   $('msg').innerHTML = m; $('msg').className = 'msg' + (you ? ' you' : ''); tickClock();
   if (mode === 'host' && s.phase !== 'over' && NET.offlineCount()) b.push(`<button data-a="subs">Bots play for offline (${NET.offlineCount()})</button>`);
   $('btns').innerHTML = b.join('');
@@ -793,7 +883,7 @@ function render() {
   const h = sortHand(me.hand), bw = $('hand').clientWidth < 520 ? 58 : 82, hw = $('hand').clientWidth - 32 - bw, cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw')) || 74;
   const ov = h.length > 1 ? Math.min(6, (hw - h.length * cw) / (h.length - 1)) : 0;
   const tbg = $('tbadge');
-  tbg.hidden = false; $('tbSuit').textContent = D.SUITS[s.trump] + '\uFE0E'; tbg.classList.toggle('r', s.trump === 1 || s.trump === 2);
+  tbg.hidden = false; $('tbSuit').textContent = D.SUITS[s.trump] + '\uFE0E'; tbg.querySelector('span').textContent = s.faceUp !== null && s.faceUp >= 0 && s.deck.length ? 'Trump · ' + D.label(s.faceUp) + '\uFE0E' + ' in pile' : 'Trump'; tbg.classList.toggle('r', s.trump === 1 || s.trump === 2);
   tbg.setAttribute('aria-label', 'Trump is ' + ['spades','hearts','diamonds','clubs'][s.trump]);
   if (render.tr !== undefined && render.tr !== s.trump) { tbg.classList.remove('pulse'); void tbg.offsetWidth; tbg.classList.add('pulse'); }
   render.tr = s.trump;
@@ -830,7 +920,8 @@ function render() {
     $('overTitle').textContent = s.durak === null ? 'A draw' : lost ? 'You are the Idiot' : `${s.players[s.durak].name} is the Idiot`;
     $('overText').textContent = s.durak === null ? 'Everyone went out together.' : lost ? 'Left holding cards. Shuffle up and try again.' : `You finished ${me.place ? '#' + me.place : 'safe'}. Well played.`;
     $('againBtn').hidden = mode === 'client'; $('againBtn').textContent = mode === 'host' ? 'Deal again' : 'Play again';
-    $('setupBtn').textContent = mode === 'host' ? 'Close table' : mode === 'client' ? 'Leave table' : 'Change setup';
+    $('setupBtn').textContent = mode === 'host' ? 'Close table' : mode === 'client' ? 'Leave table' : 'End session';
+    $('overSess').innerHTML = sessHTML(sessNow());
     if (mode === 'client') $('overText').textContent += ' Waiting for the host to deal again.';
     $('overOv').hidden = false;
     if (mode !== 'local') NET.chatUI();
@@ -864,7 +955,7 @@ function fitZone(k, W, H, target) {
 function drawPlace() {
   const n = s.deck.length;
   // preview: deck with the new card inserted at placePos
-  let h = ''; for (let i = 0; i <= n; i++) h += `<i class="${i===placePos?'sel':''}"></i>`;
+  let h = ''; for (let i = 0; i <= n; i++) h += `<i class="${i===placePos?'sel':''}" title="${i >= n ? 'Bottom' : i === 0 ? 'Top' : (i + 1) + ' from the top'}"></i>`;
   $('placeGauge').innerHTML = h;
   $('placePos').textContent = placePos >= n ? 'At the bottom (last card drawn)' : placePos === 0 ? 'On top (next card drawn)' : `${placePos + 1} from the top`;
 }
@@ -906,10 +997,17 @@ sndButtons();
 $('dealBtn').onclick = deal;
 $('resumeBtn').onclick = () => { $('setup').hidden = true; };
 $('againBtn').onclick = () => mode === 'host' ? NET.startGame() : deal();
-$('setupBtn').onclick = () => mode === 'host' ? NET.close() : mode === 'client' ? NET.leave() : openSetup();
+$('setupBtn').onclick = () => { if (mode === 'host') NET.close(); else if (mode === 'client') NET.leave(); else { const S = localSess; localSess = newSess(); openSetup(); showSummary(S); } };
+$('sessDone').onclick = () => { $('sessOv').hidden = true; };
 $('quitBtn').onclick = () => mode === 'host' ? NET.close() : NET.leave();
 $('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; for (const x of $('tabs').children) x.setAttribute('aria-pressed', x === b); $('onPane').hidden = b.dataset.tab !== 'on'; $('botPane').hidden = b.dataset.tab !== 'bot'; };
 $('placeRange').oninput = e => { placePos = +e.target.value; drawPlace(); };
+// tap or drag along the pile itself to pick the spot
+{ const pick = e => { const kids = [...$('placeGauge').children]; if (!kids.length || !s) return; let best = 0, bd = Infinity;
+    kids.forEach((k, i) => { const r = k.getBoundingClientRect(), d = Math.abs(r.left + r.width / 2 - e.clientX); if (d < bd) { bd = d; best = i; } });
+    if (best !== placePos) { placePos = Math.min(best, s.deck.length); $('placeRange').value = placePos; drawPlace(); } };
+  $('placeGauge').addEventListener('pointerdown', e => { $('placeGauge').setPointerCapture(e.pointerId); pick(e); });
+  $('placeGauge').addEventListener('pointermove', e => { if (e.buttons) pick(e); }); }
 $('placeBtn').onclick = () => doAct({type:'place', pos:placePos});
 $('placeBottom').onclick = () => doAct({type:'place', pos:s.deck.length});
 $('placeRand').onclick = () => { placePos = Math.floor(Math.random() * (s.deck.length + 1)); $('placeRange').value = placePos; drawPlace(); };
@@ -1011,6 +1109,7 @@ const NET = (() => {
     unsub.push(db.doc('tables/' + tid).onSnapshot(onDoc, () => {}));
   }
   function exit(notice) {
+    const S = T && T.sess && T.sess.games ? JSON.parse(JSON.stringify(T.sess)) : null;
     $('kickNote').textContent = notice || ''; $('kickNote').hidden = !notice;
     if (notice) { for (const x of $('tabs').children) x.setAttribute('aria-pressed', x.dataset.tab === 'on'); $('onPane').hidden = false; $('botPane').hidden = true; }
     unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = [];
@@ -1018,13 +1117,13 @@ const NET = (() => {
     clearInterval(joinTimer); chatLog = []; unread = 0; rm = null; tid = null; T = null; mode = 'local'; ME = 0; s = null; lastPub = -1; chatUI();
     ['seats','table','cards','btns','arrows','log'].forEach(id => { $(id).innerHTML = ''; }); $('msg').textContent = ''; $('tbadge').hidden = true;
     $('roomOv').hidden = true; $('overOv').hidden = true; $('pauseOv').hidden = true;
-    openSetup(); lobby();
+    openSetup(); lobby(); showSummary(S);
   }
-  const slim = () => ({status: T.status, hostId: T.hostId, hostName: T.hostName, hostPub: T.hostPub, opts: T.opts, speed: T.speed, seats: T.seats.map(x => ({uid: x.uid || null, name: x.name, bot: !!x.bot}))});
+  const slim = () => ({sess: T.sess || null, status: T.status, hostId: T.hostId, hostName: T.hostName, hostPub: T.hostPub, opts: T.opts, speed: T.speed, seats: T.seats.map(x => ({uid: x.uid || null, name: x.name, bot: !!x.bot}))});
   function pubState(g) {
     return {gameId: g.gameId, seq: g.seq, phase: g.phase, trump: g.trump, faceUp: g.faceUp, faceUpDepth: g.faceUp === null ? null : g.deck.indexOf(g.faceUp),
       deckCount: g.deck.length, discard: g.discard, table: g.table, attacker: g.attacker, defender: g.defender, lead: g.lead, done: g.done,
-      pending: g.pending, durak: g.durak, round: g.round, places: g.places, log: g.log.slice(-8), opts: g.opts, lastChange: g.lastChange, paused: g.paused || null,
+      pending: g.pending, durak: g.durak, round: g.round, taking: !!g.taking, places: g.places, log: g.log.slice(-8), opts: g.opts, lastChange: g.lastChange, paused: g.paused || null,
       players: g.players.map(p => ({id: p.id, name: p.name, bot: !!p.bot, sub: !!p.sub, out: p.out, place: p.place, count: p.hand.length}))};
   }
 
@@ -1097,6 +1196,7 @@ const NET = (() => {
         }
         const msg = {t: slim(), g, h};
         while (g && g.log.length && JSON.stringify(msg).length > 3800) g.log.shift();
+        if (JSON.stringify(msg).length > 3800) { msg.t = Object.assign({}, msg.t); delete msg.t.sess; } // clients still get it from the saved table
         if (rm) rm.emit('state', msg).catch(() => {});
         T.g = g; T.h = h; saveDoc(); savePriv();
       } while (pAgain);
@@ -1253,6 +1353,7 @@ const NET = (() => {
   $('tables').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.host) host(b.dataset.host); else if (b.dataset.resume) host(b.dataset.resume, true); else if (b.dataset.join) join(b.dataset.join); };
 
   return {
+    sess(make) { if (!T) return null; if (make && mode === 'host' && !T.sess) T.sess = newSess(); return T.sess || null; },
     hostName: () => (T && T.hostName) || '', boot, lobby, publish, startGame, close, leave, botsTakeOver, chat: sendChat, chatUI, clearUnread() { unread = 0; chatUI(); },
     send(a) { if (rm) rm.emit('act', {a}).catch(() => toast('Not connected')); },
     online: id => peersBy.has(id), hostOnline: () => hostOn, uid: () => uid,
@@ -1291,11 +1392,12 @@ setInterval(() => {
 }, 120);
 
 function start(data) {
+  if (data && data.sess && data.sess.p) localSess = data.sess;
   if (data && data.s) { s = data.s; ME = Math.max(0, s.players.findIndex(p => p.id === 'me')); cfg = Object.assign(cfg, data.cfg || {}); $('setup').hidden = true; render(); }
   else openSetup();
 }
 window.__idiot = {get s(){return s}, render};
-window.claude?.hot?.snapshot?.(() => mode === 'local' ? {s, cfg} : {cfg});
+window.claude?.hot?.snapshot?.(() => mode === 'local' ? {s, cfg, sess: localSess} : {cfg, sess: localSess});
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 }
 </script>
