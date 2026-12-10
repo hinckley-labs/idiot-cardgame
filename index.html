@@ -1,0 +1,1234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Idiot Card Game</title>
+<meta name="claude:search" content="A playable Idiot card game, the American take on the Russian game Durak, on a green felt table, online with up to 6 friends or against computer opponents. Attack, defend, throw in matching ranks, pass attacks with the same rank, and place the moving trump card in the draw pile. Uses a 52-card deck with Ace high and 2 low. Also known as Durak or Fool.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Russo+One&family=Barlow+Condensed:wght@500;700&family=Barlow:wght@400;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE game, quick and lively, a kitchen-table game among friends
+   IDEA a real card table: bottle-green felt, walnut rail, a worn deck with a face-up trump buried in the pile
+   PICTURE the table itself: opponents' fans along the top, attack/defense pairs in the middle, your hand along the bottom; the draw pile drawn as a strip of card edges with the face-up trump marked
+   COLOUR felt green ground in both themes, cream card faces, card red #d1202f, brass #e8b84a for trump and your turn
+   TYPE Russo One for the name and big suits, Barlow Condensed for card indices and labels, Barlow for text
+   LAYOUT one screen: bar on top, opponents, table, actions, hand; log rail on the right above 1000px; phone stacks the same order */
+:root{color-scheme:dark;--felt:#0e4d3c;--felt2:#13654e;--rail:#2a1a12;--ink:#f3efe4;--dim:#a9c4b8;--card:#fffaf0;--red:#d1202f;--blk:#17171c;--brass:#e8b84a;--cw:74px}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0}
+body{background:radial-gradient(70% 55% at 50% 38%,#5a3520 0%,#2b190f 55%,#120a06 100%) fixed,#120a06;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+button{font:600 16px Barlow,sans-serif;min-height:44px;padding:0 18px;border-radius:10px;border:1px solid #ffffff33;background:#ffffff14;color:var(--ink);cursor:pointer}
+button:hover{background:#ffffff24}
+button:focus-visible,input:focus-visible,.card:focus-visible{outline:3px solid var(--brass);outline-offset:2px}
+button.pri{background:var(--brass);color:#2a1a08;border-color:var(--brass)}
+button.pri:hover{background:#f3c95f}
+button.warn{background:#b8323a;border-color:#d84a52}
+button:disabled{opacity:.4;cursor:default}
+.app{height:100%;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto}
+@media(min-width:1000px){.app{grid-template-columns:minmax(0,1fr) 260px}.log{grid-column:2;grid-row:1/4}}
+.bar{display:flex;flex-wrap:wrap;align-items:center;gap:10px 18px;padding:10px max(16px,2vw);background:linear-gradient(#1a0f09f0,#120a06e6);border-bottom:1px solid #e8b84a55;box-shadow:0 6px 18px #0008;position:relative;z-index:2}
+/* the table: oval felt inside a walnut rail with a brass inlay */
+.felt{--rw:clamp(10px,1.6vw,18px);position:relative;display:flex;flex-direction:column;margin:16px clamp(10px,2.4vw,30px) 6px;border:var(--rw) solid transparent;border-radius:clamp(48px,14vw,220px)/clamp(48px,12vw,180px);background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .22 0'/></filter><rect width='160' height='160' filter='url(%23n)'/></svg>") padding-box,radial-gradient(ellipse 70% 60% at 50% 42%,#1f8a67 0%,#146a50 42%,#0b4635 82%,#08392b 100%) padding-box,linear-gradient(#ffffff30,#0000 35%,#0000 70%,#00000059) border-box,repeating-linear-gradient(97deg,#6e3f22 0 6px,#5c331b 6px 13px,#7b4a2b 13px 16px,#61371f 16px 24px) border-box;box-shadow:inset 0 0 0 2px #e8c46a99,inset 0 0 0 5px #0000,inset 0 0 90px #000a,0 24px 50px #000c,0 0 0 1px #1a0d06}
+.felt>*{position:relative;z-index:1}
+.felt .emb{position:absolute;inset:0;z-index:0;width:100%;height:100%;pointer-events:none}
+.felt .emb text{font-family:'Russo One',sans-serif}
+.bar h1{font:400 26px/1 "Russo One",sans-serif;margin:0;letter-spacing:-.01em}
+.bar h1 small{font:500 15px Barlow Condensed;color:var(--dim);margin-left:6px}
+.trump{display:flex;align-items:center;gap:8px;font:500 15px Barlow Condensed;color:var(--dim)}
+.trump b{font:400 34px/1 "Russo One";width:46px;height:46px;display:grid;place-items:center;border-radius:50%;background:var(--card);box-shadow:0 0 0 3px var(--brass)}
+.pile{flex:1 1 220px;display:grid;gap:3px}
+.pile .lbl{font:500 15px Barlow Condensed;color:var(--dim);white-space:nowrap}
+.gauge{display:flex;height:26px;gap:1px;align-items:stretch}
+.gauge i{flex:1;max-width:10px;border-radius:2px;background:linear-gradient(#a8232b,#6e1219)}
+.gauge i.fu{background:var(--card);box-shadow:0 0 0 2px var(--brass);max-width:14px}
+.gauge i.sel{background:var(--brass)}
+.bar .sp{display:flex;gap:8px;align-items:center;margin-left:auto}
+.ico{display:inline-flex;align-items:center;gap:6px;padding:0 12px}
+.ico svg{width:20px;height:20px}
+.ico[hidden]{display:none}
+.ico[aria-pressed=false]{opacity:.55}
+.ico[aria-pressed=false] svg{opacity:.6}
+@media(max-width:1100px){.ico span{display:none}}
+.stage{position:relative;flex:1;min-height:320px}
+.arrows{position:absolute;inset:0;width:100%;height:100%;z-index:1;pointer-events:none;overflow:visible}
+.seat{position:absolute;z-index:3;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:2px;padding:6px 12px 7px;border-radius:14px;min-width:104px;border:1px solid #e8b84a40;border-top:4px solid var(--sc);background:linear-gradient(#0b2e24f0,#06211af0);box-shadow:0 6px 14px #0007;transition:left .4s,top .4s}
+.seat.def{border-color:#ff6b72;border-top-color:var(--sc);box-shadow:0 0 0 2px #ff6b72aa,0 0 26px #e05a6266}
+.seat.att{border-color:var(--brass);border-top-color:var(--sc);box-shadow:0 0 0 2px #e8b84aaa,0 0 26px #e8b84a55}
+.seat .nm{font:700 17px/1.1 Barlow Condensed;color:var(--sc)}
+.seat .tag{font:700 13px/1.2 Barlow Condensed;color:var(--dim);min-height:16px}
+.seat.def .tag{color:#ff8f95}
+.seat.att .tag{color:var(--brass)}
+.seat.out{opacity:.5}
+.seat.me .ct{font:500 14px Barlow Condensed;color:var(--dim)}
+.fan{display:flex;height:48px;align-items:flex-end}
+.fan .back{width:30px;height:44px;margin-left:-20px;border-radius:4px}
+.fan .back:first-child{margin-left:0}
+.fan em{font:700 16px Barlow Condensed;font-style:normal;margin-left:8px;align-self:center}
+.table{position:absolute;z-index:2;transform:translate(-50%,-50%);display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:14px;padding:8px;transition:left .35s,top .35s}
+.empty{font:500 18px Barlow Condensed;color:var(--dim);text-align:center;max-width:30em}
+.pair{position:relative;width:calc(var(--cw)*1.19);height:calc(var(--cw)*1.77 + 22px)}
+.pair .by{position:absolute;left:0;bottom:0;font:700 13px/1 Barlow Condensed;color:#08120e;background:var(--sc);padding:3px 7px;border-radius:99px;white-space:nowrap;z-index:2}
+.pair .card{position:absolute;top:0;left:0}
+.pair .card.d{top:calc(var(--cw)*.35);left:calc(var(--cw)*.19);transform:rotate(7deg)}
+.pair.tgt .card.a{box-shadow:0 0 0 4px var(--brass),0 6px 14px #0007;cursor:pointer}
+.card{width:var(--cw);height:calc(var(--cw)*1.42);border-radius:8px;background:linear-gradient(155deg,#fffef9,#f3ead6);color:var(--blk);position:relative;box-shadow:inset 0 0 0 1px #0000001a,0 2px 0 #0002,0 8px 16px #0007;user-select:none;flex:none;transition:transform .12s}
+.card.r{color:var(--red)}
+.card .ix{position:absolute;top:5px;left:6px;font:700 calc(var(--cw)*.27)/.95 "Barlow Condensed";text-align:center}
+.card .ix.bt{top:auto;left:auto;bottom:5px;right:6px;transform:rotate(180deg)}
+.card .pip{position:absolute;inset:0;display:grid;place-items:center;font:400 calc(var(--cw)*.5)/1 "Russo One"}
+.card.tr::after{content:"";position:absolute;top:0;right:0;border:0 solid transparent;border-width:0 calc(var(--cw)*.26) calc(var(--cw)*.26) 0;border-right-color:var(--brass);border-top-right-radius:8px}
+.back{background:radial-gradient(circle,#e8b84a 0 1.5px,#0000 2px) 0 0/8px 8px,repeating-linear-gradient(45deg,#0000 0 3px,#0000002e 3px 4px),repeating-linear-gradient(-45deg,#7a141d 0 4px,#a3222c 4px 8px);border:3px solid #fffaf0;box-shadow:inset 0 0 0 1.5px #e8b84a,0 3px 8px #0007}
+.hud{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px 14px;padding:8px 16px}
+.msg{font:700 20px Barlow Condensed;text-align:center;flex:1 1 100%}
+.msg.you{color:var(--brass)}
+.hand{display:flex;justify-content:center;padding:22px 16px max(34px,env(safe-area-inset-bottom));min-height:calc(var(--cw)*1.42 + 56px)}
+.hand .card{cursor:pointer;transform-origin:50% 140%;transform:translateY(var(--y,0px)) rotate(var(--r,0deg))}
+.hand .card:hover{transform:translateY(calc(var(--y,0px) - 12px)) rotate(var(--r,0deg))}
+.hand .card.ok{box-shadow:0 0 0 3px #ffffffcc,0 6px 14px #0006}
+.hand .card.no{filter:brightness(.72)}
+.hand .card.sel{transform:translateY(calc(var(--y,0px) - 26px)) rotate(var(--r,0deg));box-shadow:0 0 0 4px var(--brass),0 10px 20px #0008}
+.log{background:#00000033;border-left:1px solid #ffffff1a;padding:14px 16px;overflow:auto;font-size:15px;display:none}
+@media(min-width:1000px){.log{display:flex;flex-direction:column}.log #log{overflow:auto;max-height:38%}#chatBtn{display:none!important}}
+.log h2{font:400 18px "Russo One";margin:0 0 8px}
+.log p{margin:0 0 6px;color:var(--dim)}
+.log p:last-child{color:var(--ink)}
+.ov{position:fixed;inset:0;background:#04140fcc;display:grid;place-items:center;padding:16px;z-index:5;overflow:auto}
+.ov[hidden]{display:none}
+.panel{background:var(--rail);border:3px solid #4a2f20;border-radius:16px;padding:22px clamp(16px,4vw,30px);width:min(520px,100%);box-shadow:0 20px 60px #000a}
+.panel h2{font:400 32px/1.05 "Russo One";margin:0 0 6px}
+.panel p{margin:0 0 14px;color:var(--dim)}
+.row{display:grid;gap:6px;margin:0 0 16px}
+.row>span{font:700 16px Barlow Condensed;color:var(--dim)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{flex:1 0 44px;padding:0 10px}
+#musSeg button,#musSeg2 button{flex:1 1 auto;font-size:15px}
+.seg button[aria-pressed=true]{background:var(--brass);color:#2a1a08;border-color:var(--brass)}
+input[type=text]{font:16px Barlow;min-height:44px;padding:0 12px;border-radius:10px;border:1px solid #ffffff44;background:#00000033;color:var(--ink);width:100%}
+label.chk{display:flex;gap:10px;align-items:flex-start;margin:0 0 10px;cursor:pointer}
+label.chk input{width:22px;height:22px;margin-top:2px;accent-color:var(--brass);flex:none}
+label.chk small{display:block;color:var(--dim)}
+input[type=range]{width:100%;accent-color:var(--brass);height:32px}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px}
+.note{font-size:14px;color:var(--dim);margin-top:14px}
+.big{display:flex;gap:16px;align-items:center;margin:6px 0 14px}
+.toast{position:fixed;left:50%;bottom:calc(var(--cw)*1.42 + 60px);transform:translateX(-50%);background:#000c;padding:8px 16px;border-radius:10px;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;z-index:6}
+.toast.on{opacity:1}
+.tabs{margin:4px 0 14px}
+.tables{display:grid;gap:8px}
+.tbl{display:flex;align-items:center;gap:12px;justify-content:space-between;padding:10px 12px;border-radius:12px;background:#00000033;border:1px solid #ffffff1a}
+.tbl b{display:block;font:700 18px/1.1 Barlow Condensed}
+.tbl small{color:var(--dim);font-size:14px}
+.tbl button{flex:none}
+.seatlist{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:0 0 14px}
+.sl{display:grid;gap:2px;padding:8px 12px;border-radius:12px;background:#00000033;border:1px solid #ffffff1a;border-top:4px solid var(--sc,#ffffff22)}
+.sl b{font:700 17px/1.1 Barlow Condensed;color:var(--sc)}
+.sl small{color:var(--dim);font-size:13px;min-height:16px}
+.sl.empty{border-style:dashed;place-content:center;min-height:62px}
+.sl button{min-height:32px;padding:0 10px;font-size:14px;justify-self:start;margin-top:4px}
+.note[hidden]{display:none}
+.kick{margin:0 0 12px;padding:10px 14px;border-radius:10px;background:#b8323a33;border:1px solid #e05a62;color:var(--ink);font-weight:600}
+.kick[hidden]{display:none}
+.pop{position:fixed;z-index:7;top:70px;right:max(16px,2vw);width:min(360px,calc(100vw - 32px));background:var(--rail);border:2px solid #4a2f20;border-radius:14px;padding:16px 18px;box-shadow:0 18px 40px #000b}
+.pop[hidden]{display:none}
+.pop h3{font:400 20px "Russo One";margin:0 0 10px}
+.pop .row{margin-bottom:12px}
+.tbadge[hidden]{display:none}
+.cards{display:flex;justify-content:center;min-width:0}
+.tbadge{flex:none;align-self:center;display:grid;justify-items:center;gap:4px;margin-right:22px;translate:0 -6px}
+.tbadge b{width:58px;height:58px;display:grid;place-items:center;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fffef9,#efe4cb);color:var(--blk);font:400 34px/1 "Russo One";box-shadow:0 0 0 3px var(--brass),0 0 0 6px #e8b84a33,0 8px 18px #0008}
+.tbadge.r b{color:var(--red)}
+.tbadge span{font:700 15px/1 Barlow Condensed;color:var(--brass)}
+@keyframes tpulse{0%{scale:1}30%{scale:1.35}60%{scale:.95}100%{scale:1}}
+.tbadge.pulse b{animation:tpulse .9s ease-out 2}
+@media(max-width:520px){.tbadge{margin-right:12px}.tbadge b{width:42px;height:42px;font-size:24px}.tbadge span{font-size:13px}}
+@media(prefers-reduced-motion:reduce){.tbadge.pulse b{animation:none}}
+.chatbox{display:flex;flex-direction:column;min-height:0}
+.chatbox[hidden]{display:none}
+#railChat{flex:1;margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid #ffffff1a}
+.chatlist{flex:1;overflow-y:auto;min-height:90px;display:grid;align-content:start;gap:4px;font-size:15px;padding:2px 2px 6px}
+.chatlist p{margin:0;color:var(--ink);overflow-wrap:anywhere}
+.chatlist b{color:var(--sc,var(--brass));font-weight:600;margin-right:6px}
+.chatlist .empty{color:var(--dim);font-size:14px}
+.chatform{display:flex;gap:6px;margin-top:6px}
+.chatform input{flex:1;font:16px Barlow;min-height:40px;padding:0 10px;border-radius:10px;border:1px solid #ffffff44;background:#00000040;color:var(--ink)}
+.chatform button{min-height:40px;padding:0 12px}
+.inroom{margin:4px 0 14px}
+.inroom h3,#chatPop h3{font:400 18px "Russo One";margin:0 0 6px}
+.inroom .chatlist{max-height:150px;background:#00000033;border-radius:10px;padding:8px 10px}
+#chatPop .chatlist{max-height:46vh}
+.ico{position:relative}
+.badge{position:absolute;top:-6px;right:-6px;min-width:20px;height:20px;border-radius:10px;background:#e05a62;color:#fff;font:700 12px/20px Barlow;font-style:normal;text-align:center;padding:0 5px}
+.badge[hidden]{display:none}
+.seat .clock{position:absolute;left:10px;right:10px;bottom:3px;height:4px;border-radius:2px;background:#ffffff1f;overflow:hidden}
+.seat .clock::after{content:"";position:absolute;inset:0;border-radius:2px;background:var(--brass);transform-origin:left;transform:scaleX(var(--w));animation:clk var(--d) linear forwards}
+.seat.def .clock::after{background:#ff6b72}
+@keyframes clk{to{transform:scaleX(0)}}
+.clk{white-space:nowrap}
+.clk.low{color:#ff6b72}
+details.rules{margin-top:12px;color:var(--dim);font-size:15px}
+details.rules summary{cursor:pointer;color:var(--ink);font-weight:600;min-height:32px}
+@media(max-width:600px){:root{--cw:54px}.bar h1{font-size:21px}.bar h1 small{display:none}.fan .back{width:22px;height:32px;margin-left:-16px}.fan{height:36px}.seat{min-width:76px;padding:4px 8px 5px}.seat .nm{font-size:15px}.stage{min-height:300px}.msg{font-size:18px}}
+@keyframes fly{from{translate:var(--fx,0px) var(--fy,-46px);scale:.5;opacity:.35}}
+.table .card.new{animation:fly .42s cubic-bezier(.2,.75,.3,1.1) both}
+@keyframes deal{from{translate:0 -46px;scale:1.12;opacity:0}}
+.card.new{animation:deal .32s cubic-bezier(.2,.8,.3,1.2) both}
+@media(max-width:600px){.felt{border-radius:36px;margin:10px 8px 4px}}
+@media(max-height:760px) and (min-width:601px){:root{--cw:60px}.stage{min-height:230px}.felt{margin-top:10px}.hand{padding-top:14px;padding-bottom:26px}.hud{padding:4px 16px}}
+@media(prefers-reduced-motion:reduce){.card{transition:none}.card.new{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="bar">
+    <h1>Idiot <small>a Durak-style game</small></h1>
+    <div class="trump"><b id="trumpSuit">♥</b><span>trump</span></div>
+    <div class="pile"><div class="lbl" id="pileLbl">Draw pile</div><div class="gauge" id="gauge"></div></div>
+    <div class="sp"><span class="trump" id="discard">Discard 0</span><button class="ico" id="chatBtn" hidden title="Table chat"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg><span>Chat</span><em class="badge" id="chatBadge" hidden></em></button><button class="ico" id="sortBtn" aria-expanded="false" title="Sort your hand"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4v15M3.5 15.5 7 19l3.5-3.5M17 20V5m-3.5 3.5L17 5l3.5 3.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Sort</span></button><button class="ico" id="sfxBtn" aria-pressed="true" title="Sound effects"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><span>Sound on</span></button><button class="ico" id="musBtn" aria-pressed="true" aria-expanded="false" title="Background music"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 17V5l11-2v12" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><circle cx="6.5" cy="17.5" r="2.7" fill="currentColor"/><circle cx="17.5" cy="15.5" r="2.7" fill="currentColor"/></svg><span>Music on</span></button><button class="ico" id="pauseBtn" hidden title="Pause the game"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="5" width="4" height="14" rx="1" fill="currentColor"/><rect x="14" y="5" width="4" height="14" rx="1" fill="currentColor"/></svg><span>Pause</span></button><button id="newBtn">Menu</button></div>
+  </header>
+  <main class="felt">
+    <svg class="emb" viewBox="0 0 600 340" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <g fill="none" stroke="#000" stroke-opacity=".16"><ellipse cx="300" cy="175" rx="200" ry="104" stroke-width="3"/><ellipse cx="300" cy="175" rx="188" ry="94" stroke-width="1.5"/></g>
+      <g fill="none" stroke="#fff" stroke-opacity=".06"><ellipse cx="300" cy="177" rx="200" ry="104" stroke-width="3"/></g>
+      <g text-anchor="middle"><text x="300" y="200" font-size="78" fill="#fff" fill-opacity=".05">IDIOT</text><text x="300" y="197" font-size="78" fill="#000" fill-opacity=".16">IDIOT</text>
+      <g font-size="30" fill="#000" fill-opacity=".16"><text x="300" y="98">♠&#xFE0E;</text><text x="510" y="186">♥&#xFE0E;</text><text x="300" y="276">♦&#xFE0E;</text><text x="90" y="186">♣&#xFE0E;</text></g></g>
+    </svg>
+  <div class="stage" id="stage">
+    <svg class="arrows" id="arrows" aria-hidden="true"></svg>
+    <div id="seats"></div>
+    <section class="table" id="table"></section>
+  </div>
+  <section class="hud"><div class="msg" id="msg"></div><div id="btns" class="acts"></div></section>
+  </main>
+  <section class="hand" id="hand"><div class="tbadge" id="tbadge" hidden><b id="tbSuit"></b><span>Trump</span></div><div class="cards" id="cards"></div></section>
+  <aside class="log"><section class="chatbox" id="railChat" hidden><h2>Table chat</h2><div class="chatlist" aria-live="polite"></div><form class="chatform"><input type="text" maxlength="200" placeholder="Say something…" aria-label="Chat message" autocomplete="off"><button type="submit">Send</button></form></section><h2>Table talk</h2><div id="log"></div></aside>
+</div>
+
+<div class="ov" id="setup">
+  <div class="panel">
+    <h2>Idiot</h2>
+    <p>A Durak-style card game for 2 to 6 players.</p>
+    <div class="row"><span>Your name</span><input type="text" id="nameIn" maxlength="16" value="You" autocomplete="nickname"></div>
+    <div class="seg tabs" id="tabs"><button type="button" data-tab="on" aria-pressed="true">Play online</button><button type="button" data-tab="bot" aria-pressed="false">Practice vs bots</button></div>
+    <div id="onPane">
+      <p class="kick" id="kickNote" role="status" hidden></p>
+      <p class="note" id="netNote"></p>
+      <div class="tables" id="tables"></div>
+      <p class="note">Up to 5 tables run at once. Host a table, then friends open this same link and tap Join.</p>
+    </div>
+    <div id="botPane" hidden>
+      <div class="row"><span>Bots</span><div class="seg" id="botSeg"></div></div>
+      <div class="row"><span>Bot speed</span><div class="seg" id="spdSeg"></div></div>
+      <div class="row"><span>Turn timer</span><div class="seg" id="tmSeg"></div></div>
+      <label class="chk"><input type="checkbox" id="optPass" checked><span>Passing<small>Defender can pass the attack on with a card of the same rank, before beating anything.</small></span></label>
+      <label class="chk"><input type="checkbox" id="optTrump" checked><span>Moving trump<small>The face-up trump card is hidden in the pile. Whoever draws it flips the next card as the new trump and places it anywhere in the pile.</small></span></label>
+      <div class="acts"><button class="pri" id="dealBtn">Deal</button></div>
+    </div>
+    <div class="row" style="margin-top:16px"><span>Music (tap to preview)</span><div class="seg" id="musSeg"></div></div>
+    <div class="acts"><button id="resumeBtn" hidden>Back to game</button><button class="warn" id="quitBtn" hidden>Leave table</button></div>
+    <details class="rules"><summary>How to play</summary>
+      <p>52 cards, 2 low, Ace high, 6 cards each. Beat an attack with a higher card of the same suit or any trump. Anyone except the defender can throw in cards matching any rank on the table, including the defender's own cards: cover a 3 with a 6 and everyone may throw 6s. A defender faces at most 6 attacks, or fewer if they hold fewer than 6 cards. When everything is beaten, each attacker taps Done (or adds more); after 30 seconds the cards are discarded anyway. Play is real-time: tap fast to throw in. The defender can pick up at any moment. Then the beaten cards go to the discard pile and the defender attacks next. Draw back to 6, starting with the player to the defender's right and going around, so the defender draws last. The host can pause at any time, which stops every clock. When the pile is empty, players who run out of cards are safe. The last player holding cards is the Idiot.</p>
+    </details>
+  </div>
+</div>
+
+<div class="ov" id="roomOv" hidden>
+  <div class="panel">
+    <h2 id="roomTitle">Table</h2>
+    <p id="roomSub"></p>
+    <div class="seatlist" id="roomSeats"></div>
+    <p class="note" id="roomRules"></p>
+    <div id="hostCtl">
+      <div class="acts" style="margin:0 0 14px"><button id="addBot">Add a bot</button></div>
+      <label class="chk"><input type="checkbox" id="rPass"><span>Passing<small>Pass the attack on with a card of the same rank.</small></span></label>
+      <label class="chk"><input type="checkbox" id="rTrump"><span>Moving trump<small>The face-up trump card is hidden in the pile and changes when drawn.</small></span></label>
+      <div class="row"><span>Bot speed</span><div class="seg" id="rSpd"></div></div>
+      <div class="row"><span>Turn timer</span><div class="seg" id="rTm"></div></div>
+    </div>
+    <div class="chatbox inroom"><h3>Table chat</h3><div class="chatlist" aria-live="polite"></div><form class="chatform"><input type="text" maxlength="200" placeholder="Say something…" aria-label="Chat message" autocomplete="off"><button type="submit">Send</button></form></div>
+    <div class="acts"><button class="pri" id="startBtn">Start game</button><button id="leaveRoom">Leave table</button></div>
+  </div>
+</div>
+
+<div class="ov" id="pauseOv" hidden>
+  <div class="panel">
+    <h2>Paused</h2>
+    <p id="pauseTxt"></p>
+    <div class="acts"><button class="pri" id="pauseResume">Resume</button><button id="pauseChat" hidden>Open chat</button></div>
+  </div>
+</div>
+<div class="ov" id="placeOv" hidden>
+  <div class="panel">
+    <h2>New trump</h2>
+    <p>You drew the trump card. The next card is flipped and is now trump. Choose where it goes in the pile.</p>
+    <div class="big"><div id="placeCard"></div><div><div class="lbl" id="placePos" style="font:700 20px Barlow Condensed"></div><div class="note" id="placeTimer"></div></div></div>
+    <div class="gauge" id="placeGauge" style="height:30px"></div>
+    <input type="range" id="placeRange" min="0" max="10" value="10" aria-label="Position in pile">
+    <div class="acts"><button class="pri" id="placeBtn">Place it</button><button id="placeBottom">Bottom</button><button id="placeRand">Random</button></div>
+  </div>
+</div>
+
+<div class="ov" id="overOv" hidden>
+  <div class="panel">
+    <h2 id="overTitle"></h2>
+    <p id="overText"></p>
+    <div class="chatbox inroom" id="overChat" hidden><h3>Table chat</h3><div class="chatlist" aria-live="polite"></div><form class="chatform"><input type="text" maxlength="200" placeholder="Say something…" aria-label="Chat message" autocomplete="off"><button type="submit">Send</button></form></div>
+    <div class="acts"><button class="pri" id="againBtn">Play again</button><button id="setupBtn">Change setup</button></div>
+  </div>
+</div>
+<div class="pop chatbox" id="chatPop" hidden><h3>Table chat</h3><div class="chatlist" aria-live="polite"></div><form class="chatform"><input type="text" maxlength="200" placeholder="Say something…" aria-label="Chat message" autocomplete="off"><button type="submit">Send</button></form><div class="acts"><button id="chatClose">Close</button></div></div>
+<div class="pop" id="musPop" hidden>
+  <h3>Music</h3>
+  <div class="row"><span>Style</span><div class="seg" id="musSeg2"></div></div>
+  <div class="acts"><button class="pri" id="musDone">Done</button></div>
+</div>
+<div class="pop" id="sortPop" hidden>
+  <h3>Sort your hand</h3>
+  <div class="row"><span>Order</span><div class="seg" id="srtDir"></div></div>
+  <div class="row"><span>Group</span><div class="seg" id="srtGrp"></div></div>
+  <div class="row"><span>Trumps</span><div class="seg" id="srtTr"></div></div>
+  <div class="acts"><button class="pri" id="sortDone">Done</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="engine.js"></script>
+<script>
+{
+const D = window.Durak;
+const $ = id => document.getElementById(id);
+const esc = v => String(v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const BOT_NAMES = ['Sasha','Misha','Olya','Dima','Katya'];
+const SPEEDS = {Relaxed:[2200,3400],Normal:[1400,2400],Fast:[700,1300]};
+let ME = 0, mode = 'local';
+const SEATC = ['#e8b84a','#6fd0ff','#ff9ccf','#a6ec7a','#c8a8ff','#ffab6b'];
+let cfg = {name:'You', bots:3, speed:'Normal', passing:true, trumpChange:true, turn:0};
+const TIMERS = [[0,'Off'],[15,'15s'],[30,'30s'],[45,'45s'],[60,'60s'],[90,'90s'],[120,'2 min']];
+function timerSeg(el, val, pick) { el.innerHTML = TIMERS.map(([v, l]) => `<button type="button" data-v="${v}" aria-pressed="${v === (val|0)}">${l}</button>`).join(''); el.onclick = e => { const b = e.target.closest('button'); if (b) pick(+b.dataset.v); }; }
+let seenT = new Set(), seenH = new Set();
+let s = null, sel = null, lastSeq = -1, botAt = {}, botSeq = -1, takeWait = {}, placePos = 0;
+try { Object.assign(cfg, JSON.parse(localStorage.getItem('idiot.cfg') || '{}')); } catch (e) {}
+
+function seg(el, opts, key) {
+  el.innerHTML = opts.map(o => `<button type="button" data-v="${o}" aria-pressed="${String(cfg[key]) === String(o)}">${o}</button>`).join('');
+  el.onclick = e => { const b = e.target.closest('button'); if (!b) return; cfg[key] = typeof cfg[key] === 'number' ? +b.dataset.v : b.dataset.v; seg(el, opts, key); };
+}
+function openSetup() {
+  $('pauseOv').hidden = true;
+  $('nameIn').value = cfg.name; $('optPass').checked = cfg.passing; $('optTrump').checked = cfg.trumpChange;
+  seg($('botSeg'), [1,2,3,4,5], 'bots'); seg($('spdSeg'), Object.keys(SPEEDS), 'speed');
+  const tm = v => { cfg.turn = v; timerSeg($('tmSeg'), cfg.turn, tm); }; tm(cfg.turn | 0);
+  $('resumeBtn').hidden = !s || (mode === 'local' && s.phase === 'over'); musSeg();
+  $('quitBtn').hidden = mode === 'local'; $('quitBtn').textContent = mode === 'host' ? 'Close table' : 'Leave table';
+  try { NET.lobby(); } catch (e) {}
+  $('overOv').hidden = true; $('setup').hidden = false;
+}
+function deal() {
+  if (mode !== 'local') { toast('Leave your online table first'); return; }
+  cfg.name = $('nameIn').value.trim().slice(0,16) || 'You';
+  cfg.passing = $('optPass').checked; cfg.trumpChange = $('optTrump').checked;
+  try { localStorage.setItem('idiot.cfg', JSON.stringify(cfg)); } catch (e) {}
+  const players = [{id:'me', name:cfg.name}].concat(BOT_NAMES.slice(0, cfg.bots).map((n,i) => ({id:'bot'+i, name:n, bot:true})));
+  s = D.newGame(players, {passing:cfg.passing, trumpChange:cfg.trumpChange, turnSecs:cfg.turn|0}, (Math.random()*2**31)|0);
+  sel = null; botAt = {}; lastSeq = -1;
+  $('setup').hidden = true; $('overOv').hidden = true;
+  render();
+}
+
+function cardHTML(c, cls = '', attrs = '') {
+  const r = D.rank(c), su = D.suit(c), lb = D.label(c).slice(0,-1), sy = D.SUITS[su] + '︎';
+  const red = su === 1 || su === 2 ? ' r' : '', tr = s && su === s.trump ? ' tr' : '';
+  return `<div class="card${red}${tr} ${cls}" ${attrs} aria-label="${D.label(c)}"><div class="ix">${lb}<br>${sy}</div><div class="pip">${r > 10 ? lb : sy}</div><div class="ix bt">${lb}<br>${sy}</div></div>`;
+}
+// each player's own hand arrangement, kept in their browser
+const SORTS = {dir: [['asc','Low to high'],['desc','High to low']], grp: [['suit','By suit'],['rank','By rank']], tr: [['right','On the right'],['left','On the left'],['mixed','Mixed in']]};
+let srt = {dir: 'asc', grp: 'rank', tr: 'right'};
+try { Object.assign(srt, JSON.parse(localStorage.getItem('idiot.sort') || '{}')); } catch (e) {}
+const SUIT_POS = [0, 1, 3, 2]; // spades, hearts, clubs, diamonds: colours alternate
+function sortHand(h) {
+  const d = srt.dir === 'desc' ? -1 : 1;
+  return [...h].sort((a, b) => {
+    if (srt.tr !== 'mixed') { const ta = D.suit(a) === s.trump, tb = D.suit(b) === s.trump; if (ta !== tb) return (ta ? 1 : -1) * (srt.tr === 'right' ? 1 : -1); }
+    const su = SUIT_POS[D.suit(a)] - SUIT_POS[D.suit(b)], rk = (D.rank(a) - D.rank(b)) * d;
+    return srt.grp === 'rank' ? rk || su : su || rk;
+  });
+}
+function sortPanel() {
+  for (const [k, id] of [['dir','srtDir'],['grp','srtGrp'],['tr','srtTr']])
+    $(id).innerHTML = SORTS[k].map(([v, l]) => `<button type="button" data-k="${k}" data-v="${v}" aria-pressed="${srt[k] === v}">${l}</button>`).join('');
+}
+function gauge(el, count, faceDepth, selDepth) {
+  let h = ''; for (let i = 0; i < count; i++) h += `<i class="${i===faceDepth?'fu':''}${i===selDepth?' sel':''}"></i>`;
+  el.innerHTML = h;
+}
+// ---------- sound: everything is synthesized with Web Audio, nothing is downloaded ----------
+const SND = (() => {
+  let ctx = null, master, sfxBus, musBus, verb, noise;
+  const pref = {sfx: true, music: true, style: 'lounge'};
+  try { Object.assign(pref, JSON.parse(localStorage.getItem('idiot.snd') || '{}')); } catch (e) {}
+  const save = () => { try { localStorage.setItem('idiot.snd', JSON.stringify(pref)); } catch (e) {} };
+  const hz = m => 440 * 2 ** ((m - 69) / 12);
+  function init() {
+    if (ctx) { if (ctx.state === 'suspended') ctx.resume().catch(() => {}); return true; }
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    try { ctx = new AC(); } catch (e) { return false; }
+    master = ctx.createDynamicsCompressor(); master.connect(ctx.destination);
+    sfxBus = ctx.createGain(); sfxBus.gain.value = pref.sfx ? .55 : 0; sfxBus.connect(master);
+    musBus = ctx.createGain(); musBus.gain.value = .9; musBus.connect(master);
+    // small room reverb from a decaying noise impulse
+    verb = ctx.createConvolver(); const len = ctx.sampleRate * 2.8, ir = ctx.createBuffer(2, len, ctx.sampleRate);
+    for (let c = 0; c < 2; c++) { const d = ir.getChannelData(c); for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3; }
+    verb.buffer = ir; const vg = ctx.createGain(); vg.gain.value = .5; verb.connect(vg); vg.connect(master);
+    noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate); const nd = noise.getChannelData(0); for (let i = 0; i < nd.length; i++) nd[i] = Math.random() * 2 - 1;
+    if (pref.music) startMusic();
+    return true;
+  }
+  function env(g, t, a, peak, d) { g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(peak, t + a); g.gain.exponentialRampToValueAtTime(0.0001, t + a + d); }
+  function out(node, wet = .15) { node.connect(sfxBus); if (wet) { const w = ctx.createGain(); w.gain.value = wet; node.connect(w); w.connect(verb); } }
+  // a card landing on felt: a papery flick plus a soft thump
+  function card(t, p = 1, vol = 1) {
+    const n = ctx.createBufferSource(); n.buffer = noise; n.playbackRate.value = .8 + Math.random() * .4;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 2600 * p; bp.Q.value = .9;
+    const g = ctx.createGain(); env(g, t, .004, .5 * vol, .09); n.connect(bp); bp.connect(g); out(g, .08); n.start(t); n.stop(t + .15);
+    const o = ctx.createOscillator(); o.frequency.setValueAtTime(150 * p, t); o.frequency.exponentialRampToValueAtTime(70, t + .08);
+    const g2 = ctx.createGain(); env(g2, t, .003, .35 * vol, .08); o.connect(g2); out(g2, 0); o.start(t); o.stop(t + .12);
+  }
+  function swish(t, up = true) {
+    const n = ctx.createBufferSource(); n.buffer = noise; const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.Q.value = 1.2;
+    bp.frequency.setValueAtTime(up ? 700 : 3500, t); bp.frequency.exponentialRampToValueAtTime(up ? 4000 : 600, t + .38);
+    const g = ctx.createGain(); env(g, t, .12, .3, .3); n.connect(bp); bp.connect(g); out(g, .2); n.start(t); n.stop(t + .5);
+  }
+  function bell(t, m, vol = .18, dec = 1.4, type = 'sine') {
+    const o = ctx.createOscillator(); o.type = type; o.frequency.value = hz(m);
+    const o2 = ctx.createOscillator(); o2.frequency.value = hz(m) * 2.01; const g2 = ctx.createGain(); g2.gain.value = .25; o2.connect(g2);
+    const g = ctx.createGain(); env(g, t, .01, vol, dec); o.connect(g); g2.connect(g); out(g, .45); o.start(t); o2.start(t); o.stop(t + dec + .1); o2.stop(t + dec + .1);
+  }
+  const fx = {
+    attack: () => card(ctx.currentTime, 1),
+    defend: () => card(ctx.currentTime, .8, 1.1),
+    pass: () => { const t = ctx.currentTime; card(t, 1.1); swish(t + .05, true); },
+    take: () => { const t = ctx.currentTime; for (let i = 0; i < 4; i++) card(t + i * .055, .7, .7); },
+    bito: () => swish(ctx.currentTime, false),
+    draw: k => { const t = ctx.currentTime; for (let i = 0; i < Math.min(k, 6); i++) card(t + i * .07, 1.3, .35); },
+    turn: () => { const t = ctx.currentTime; bell(t, 76, .12); bell(t + .14, 83, .1); },
+    trump: () => { const t = ctx.currentTime; [74, 78, 81, 86].forEach((m, i) => bell(t + i * .09, m, .1, 1.6, 'triangle')); },
+    shuffle: () => { const t = ctx.currentTime; for (let i = 0; i < 16; i++) card(t + i * .045 + Math.random() * .02, 1.2 + Math.random() * .3, .4); },
+    win: () => { const t = ctx.currentTime; [67, 71, 74, 79, 83].forEach((m, i) => bell(t + i * .12, m, .14, 1.8)); },
+    lose: () => { const t = ctx.currentTime; [69, 65, 62, 57].forEach((m, i) => bell(t + i * .22, m, .13, 1.6, 'triangle')); },
+    tick: () => { const t = ctx.currentTime; const o = ctx.createOscillator(); o.frequency.value = 1500; const g = ctx.createGain(); env(g, t, .002, .08, .05); o.connect(g); out(g, 0); o.start(t); o.stop(t + .08); },
+    chat: () => { const t = ctx.currentTime; bell(t, 84, .07, .5); bell(t + .08, 88, .06, .6); },
+    nope: () => { const t = ctx.currentTime; const o = ctx.createOscillator(); o.type = 'triangle'; o.frequency.setValueAtTime(220, t); o.frequency.exponentialRampToValueAtTime(150, t + .12); const g = ctx.createGain(); env(g, t, .005, .12, .14); o.connect(g); out(g, 0); o.start(t); o.stop(t + .2); }
+  };
+  function play(name, arg) { if (!pref.sfx || !ctx || ctx.state !== 'running') return; try { fx[name](arg); } catch (e) {} }
+
+  // ---------- music: several styles, each schedules one bar at a time ----------
+  let cur = null, musicTimer = null;
+  const ksCache = {};
+  function sendTo(node, wet) { node.connect(cur.gain); if (wet) { const w = ctx.createGain(); w.gain.value = wet; node.connect(w); w.connect(verb); } }
+  function ep(t, m, vol, dur = 3) { // soft electric piano: gentle FM bell
+    const c = ctx.createOscillator(), mo = ctx.createOscillator(), mg = ctx.createGain(), g = ctx.createGain();
+    c.frequency.value = hz(m); mo.frequency.value = hz(m); mg.gain.setValueAtTime(hz(m) * .9, t); mg.gain.exponentialRampToValueAtTime(1, t + 1.2);
+    mo.connect(mg); mg.connect(c.frequency); env(g, t, .006, vol, dur); c.connect(g); sendTo(g, .35);
+    c.start(t); mo.start(t); c.stop(t + dur + .1); mo.stop(t + dur + .1);
+  }
+  function box(t, m, vol) { // music box tine
+    const o = ctx.createOscillator(), o2 = ctx.createOscillator(), g = ctx.createGain(), g2 = ctx.createGain();
+    o.frequency.value = hz(m); o2.frequency.value = hz(m) * 2.76; env(g, t, .003, vol, 2.4); env(g2, t, .002, vol * .35, .35);
+    o.connect(g); o2.connect(g2); sendTo(g, .5); sendTo(g2, .5); o.start(t); o2.start(t); o.stop(t + 2.5); o2.stop(t + .5);
+  }
+  function pluck(t, m, vol) { // plucked string (Karplus-Strong, rendered once per note)
+    if (!ksCache[m]) {
+      const sr = ctx.sampleRate, N = Math.round(sr / hz(m)), len = Math.floor(sr * 2.2), b = ctx.createBuffer(1, len, sr), y = b.getChannelData(0);
+      for (let i = 0; i < N; i++) y[i] = (Math.random() * 2 - 1) * .5 + (i ? y[i - 1] * .5 : 0);
+      for (let i = N; i < len; i++) y[i] = .4985 * (y[i - N] + y[i - N - 1 < 0 ? 0 : i - N - 1]);
+      ksCache[m] = b;
+    }
+    const s = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain();
+    s.buffer = ksCache[m]; lp.type = 'lowpass'; lp.frequency.value = 2400; g.gain.value = vol;
+    s.connect(lp); lp.connect(g); sendTo(g, .3); s.start(t);
+  }
+  function softPad(t, m, dur, vol) {
+    const lp = ctx.createBiquadFilter(), g = ctx.createGain(); lp.type = 'lowpass'; lp.frequency.value = 650;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 3.5); g.gain.setValueAtTime(vol, t + dur - 1); g.gain.exponentialRampToValueAtTime(0.0001, t + dur + 3);
+    [-4, 4].forEach(dt => { const o = ctx.createOscillator(); o.frequency.value = hz(m); o.detune.value = dt; o.connect(lp); o.start(t); o.stop(t + dur + 3.1); });
+    lp.connect(g); sendTo(g, .7);
+  }
+  function bassNote(t, m, vol, dur) { const o = ctx.createOscillator(), g = ctx.createGain(); o.frequency.value = hz(m); env(g, t, .02, vol, dur); o.connect(g); sendTo(g, 0); o.start(t); o.stop(t + dur + .1); }
+  function brush(t, vol) { const n = ctx.createBufferSource(), hp = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noise; hp.type = 'highpass'; hp.frequency.value = 5500; env(g, t, .004, vol, .16); n.connect(hp); hp.connect(g); sendTo(g, .1); n.start(t, Math.random() * .5); n.stop(t + .25); }
+  function loopNoise(lo, hi, vol) {
+    const n = ctx.createBufferSource(); n.buffer = noise; n.loop = true;
+    const hp = ctx.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = lo; const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = hi;
+    const g = ctx.createGain(); g.gain.value = vol; n.connect(hp); hp.connect(lp); lp.connect(g); g.connect(cur.gain); n.start(); cur.sources.push(n); return g;
+  }
+  function gust(t) { const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noise; n.loop = true; bp.type = 'bandpass'; bp.Q.value = .7; bp.frequency.setValueAtTime(300, t); bp.frequency.linearRampToValueAtTime(900, t + 3); bp.frequency.linearRampToValueAtTime(350, t + 7); g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.12, t + 3); g.gain.exponentialRampToValueAtTime(0.0001, t + 7.5); n.connect(bp); bp.connect(g); sendTo(g, .2); n.start(t); n.stop(t + 8); }
+  function thunder(t) { const n = ctx.createBufferSource(), lp = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noise; n.loop = true; n.playbackRate.value = .5; lp.type = 'lowpass'; lp.frequency.value = 160; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(.5, t + .6); g.gain.exponentialRampToValueAtTime(.2, t + 1.5); g.gain.exponentialRampToValueAtTime(.35, t + 2.2); g.gain.exponentialRampToValueAtTime(0.0001, t + 7); n.connect(lp); lp.connect(g); sendTo(g, .4); n.start(t); n.stop(t + 7.2); }
+  function crackle(t, f, vol, dec) { const n = ctx.createBufferSource(), bp = ctx.createBiquadFilter(), g = ctx.createGain(); n.buffer = noise; bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = 2; env(g, t, .001, vol, dec); n.connect(bp); bp.connect(g); sendTo(g, .05); n.start(t, Math.random() * .8); n.stop(t + dec + .05); }
+  const PENTA = [74, 76, 78, 81, 83, 86, 88];
+  const pick = a => a[Math.floor(Math.random() * a.length)];
+  const rnd = (a, b) => a + Math.random() * (b - a);
+  // a short melodic idea: [beat, scale step] pairs; reused with small changes so tunes feel composed, not random
+  function motif(beats, notes) { const out = []; let step = Math.floor(rnd(2, 5)); for (let k = 0; k < notes; k++) { step = Math.max(0, Math.min(9, step + pick([-2, -1, -1, 0, 1, 1, 2]))); out.push([Math.round(rnd(0, beats * 2 - 1)) / 2, step]); } return out.sort((a, b) => a[0] - b[0]); }
+  function vary(m) { const cl = v => Math.max(0, Math.min(9, v)); return m.map(([b, st], k) => [b, k === m.length - 1 ? cl(st + pick([-2, -1, 1])) : Math.random() < .2 ? cl(st + pick([-1, 1])) : st]); }
+  const MAJ = [0, 2, 4, 7, 9, 11, 12, 14, 16, 19]; // major pentatonic plus the 7th, two octaves
+  // lounge: a 32-bar AABA tune in D; every chorus moves key so the same passage doesn't come back for minutes
+  const LC = {D: [38, [54, 57, 61, 64]], Bm: [35, [54, 57, 62, 64]], Em: [40, [55, 59, 62, 66]], A13: [33, [55, 61, 64, 66]], Fm: [42, [52, 57, 61, 66]], B7: [35, [57, 61, 63, 66]],
+    G: [43, [54, 59, 62, 67]], Gm6: [43, [52, 58, 62, 67]], Asus: [33, [55, 59, 62, 64]], Em7: [40, [55, 59, 62, 64]], A7: [33, [55, 61, 64, 67]], E9: [40, [56, 59, 62, 66]]};
+  const LFORM = ['D','Bm','Em','A13','Fm','B7','Em','A13', 'D','Bm','Em','A13','G','Gm6','Fm','Asus', 'G','Fm','Em7','A7','D','Bm','E9','Asus', 'D','B7','Em','A13','Fm','Bm','Em','A13'];
+  const COMP = [[[0, .045], [2.5, .028]], [[0, .04], [1.5, .025], [3, .03]], [[.5, .035], [2, .03]], [[0, .045], [2, .025], [3.5, .022]], [[0, .05]]];
+  const KEYS = [0, 5, -2, 3, -4, 2];
+  const STYLES = {
+    lounge: {label: 'Lounge piano', len: 60 / 64 * 4, bar(c, t, n) {
+      const B = 60 / 64, bar = n % 32, key = KEYS[Math.floor(n / 32) % KEYS.length], [root, voi] = LC[LFORM[bar]], next = LC[LFORM[(bar + 1) % 32]][0];
+      const v = voi.map(m => m + key + (m + key > 68 ? -12 : 0));
+      pick(COMP).forEach(([b, g], j) => v.forEach((m, i) => ep(t + b * B + i * .03, m, j ? g : g * (bar % 8 === 0 ? 1.15 : 1), j ? 1.8 : 3)));
+      const r = root + key + (root + key > 45 ? -12 : 0), walk = bar % 4 === 3 || Math.random() < .35;
+      bassNote(t, r, .09, B * .95); bassNote(t + B, r + (walk ? 4 : 7), .06, B * .9);
+      bassNote(t + B * 2, r + 7, .07, B * .95); bassNote(t + B * 3, walk ? next + key + (next + key > 45 ? -12 : 0) - 1 : r + 7, .055, B * .9);
+      brush(t + B, .02); brush(t + B * 3, .02); if (Math.random() < .5) brush(t + B * 3.5, .01);
+      if (bar % 8 === 7) for (let k = 0; k < 4; k++) brush(t + B * (2 + k * .5), .012 + k * .004);
+      // melody: a new idea every 8 bars, answered with a variation; the bridge is busier, the last A sparser
+      if (bar % 8 === 0) { c.mo = motif(8, bar >= 16 && bar < 24 ? 7 : 5); c.rest = Math.random() < .2; }
+      if (bar % 4 === 0 && bar % 8 === 4) c.mo = vary(c.mo);
+      if (!c.rest && c.mo) { const half = (bar % 2) * 4; c.mo.filter(([b]) => b >= half && b < half + 4).forEach(([b, st]) => ep(t + (b - half) * B + (b % 1 ? B * .08 : 0), 74 + key + MAJ[st], .032, 2.4)); }
+    }},
+    rain: {label: 'Rain & fire', len: 1, init(c) { c.rain = loopNoise(500, 2600, .16); loopNoise(30, 200, .25); }, bar(c, t, n) {
+      if (n % 12 === 0 && c.rain) c.rain.gain.setTargetAtTime(rnd(.08, .24), t, 4); // the rain eases and swells
+      const k = 2 + Math.floor(Math.random() * 4);
+      for (let i = 0; i < k; i++) crackle(t + Math.random(), 1800 + Math.random() * 3500, .05 + Math.random() * .12, .015 + Math.random() * .03);
+      if (Math.random() < .15) crackle(t + Math.random(), 700, .25, .09);
+      if (Math.random() < .03) gust(t + Math.random());
+      if (Math.random() < .007) thunder(t + Math.random());
+    }},
+    musicbox: {label: 'Music box', len: 3, bar(c, t, n) {
+      const bar = n % 32, key = KEYS[Math.floor(n / 32) % KEYS.length];
+      const prog = [[62, 66, 69], [59, 62, 66], [55, 59, 62], [57, 61, 64], [62, 66, 69], [54, 57, 62], [55, 59, 62], [57, 61, 64]][bar % 8];
+      if (bar === 0) { c.q = motif(24, 14); c.a = motif(24, 13); }
+      const ph = bar < 8 ? c.q : bar < 16 ? c.a : bar < 24 ? vary(c.q) : vary(c.a), off = (bar % 8) * 3;
+      (ph || []).filter(([b]) => b >= off && b < off + 3).forEach(([b, st]) => box(t + (b - off), 74 + key + MAJ[st], .065));
+      box(t, prog[0] + key, .05); box(t + 1, prog[1] + key + 12, .03); box(t + 2, prog[2] + key + 12, .03);
+      if (bar % 8 === 7) box(t + 2.5, 86 + key, .03);
+    }},
+    balalaika: {label: 'Balalaika café', len: 2.1, bar(c, t, n) {
+      const e = 2.1 / 6, bar = n % 32;
+      const FORM = ['Am','Am','Dm','Dm','E','E','Am','Am', 'Am','Am','Dm','Dm','E','E','Am','A7', 'Dm','Dm','Am','Am','F','F','E','E', 'Dm','Am','E','Am','F','E','Am','Am'];
+      const CH = {Am: [33, [57, 60, 64]], Dm: [38, [57, 62, 65]], E: [40, [56, 59, 64]], F: [41, [57, 60, 65]], A7: [33, [55, 61, 64]]};
+      const [root, ch] = CH[FORM[bar]], pats = [[0, 1, 2, 1, 2, 1], [0, 2, 1, 2, 1, 2], [0, 1, 2, 2, 1, 0], [0, 2, 2, 1, 2, 1]];
+      if (bar % 4 === 0) c.pat = pick(pats);
+      c.pat.forEach((ix, k) => pluck(t + k * e, ch[ix] + (k === 2 || (bar >= 16 && k === 4) ? 12 : 0), k ? .2 : .27));
+      pluck(t, root + 12, .35); pluck(t + e * 3, root + 19, .24);
+      if (bar % 8 === 7 || (bar >= 16 && Math.random() < .3)) [0, 1, 2].forEach(k => pluck(t + e * (3 + k), ch[2 - k] + 12, .18)); // a little run down at phrase ends
+    }},
+    ambient: {label: 'Soft ambient', len: 12, bar(c, t, n) {
+      const prog = [[50, 57, 62, 66], [47, 54, 59, 62], [43, 50, 55, 59], [45, 52, 57, 61], [42, 49, 54, 57], [43, 50, 59, 62], [40, 47, 55, 59], [45, 52, 54, 61]];
+      const ch = prog[n % 8].map((m, i) => m + (i && Math.random() < .3 ? 12 : 0)); // shifting voicings
+      ch.forEach(m => softPad(t, m, 12, .02));
+      if (Math.random() < .7) { const s0 = Math.floor(rnd(0, 5)); [0, 1, 2].slice(0, 1 + Math.floor(Math.random() * 3)).forEach(k => box(t + 3 + k * 1.6 + Math.random(), PENTA[Math.min(6, s0 + k)], .022)); }
+    }}
+  };
+  function schedule() { if (!cur) return; while (cur.next < ctx.currentTime + 1.5) { cur.st.bar(cur, Math.max(cur.next, ctx.currentTime + .05), cur.n++); cur.next = Math.max(cur.next, ctx.currentTime) + cur.st.len; } }
+  function startMusic() {
+    if (!ctx) return;
+    stopMusic();
+    if (!pref.music || !STYLES[pref.style]) return;
+    const g = ctx.createGain(); g.gain.value = 0.0001; g.connect(musBus); g.gain.setTargetAtTime(1, ctx.currentTime, .8);
+    cur = {st: STYLES[pref.style], gain: g, next: ctx.currentTime + .1, n: 0, sources: []};
+    if (cur.st.init) cur.st.init(cur); schedule();
+    if (!musicTimer) musicTimer = setInterval(schedule, 400);
+  }
+  function stopMusic() {
+    if (!cur) return; const old = cur; cur = null;
+    old.gain.gain.cancelScheduledValues(ctx.currentTime); old.gain.gain.setTargetAtTime(0.0001, ctx.currentTime, .3);
+    setTimeout(() => { old.sources.forEach(s => { try { s.stop(); } catch (e) {} }); old.gain.disconnect(); }, 2500);
+  }
+  return {
+    pref, init, play, STYLES,
+    setStyle(k) { if (k === 'off') pref.music = false; else { pref.music = true; pref.style = k; } save(); if (init()) startMusic(); },
+    toggleSfx() { pref.sfx = !pref.sfx; save(); if (init()) sfxBus.gain.setTargetAtTime(pref.sfx ? .55 : 0, ctx.currentTime, .05); },
+    toggleMusic() { pref.music = !pref.music; save(); if (init()) { if (pref.music) startMusic(); else stopMusic(); } }
+  };
+})();
+document.addEventListener('pointerdown', () => SND.init(), {capture: true});
+document.addEventListener('keydown', () => SND.init(), {capture: true});
+document.addEventListener('click', () => SND.init(), {capture: true});
+function musSeg() {
+  const opts = Object.entries(SND.STYLES).map(([k, v]) => [k, v.label]).concat([['off', 'Off']]);
+  const on = SND.pref.music ? SND.pref.style : 'off';
+  const html = opts.map(([k, l]) => `<button type="button" data-v="${k}" aria-pressed="${k === on}">${l}</button>`).join('');
+  $('musSeg').innerHTML = html; $('musSeg2').innerHTML = html;
+}
+$('musSeg').onclick = $('musSeg2').onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); if (!b) return; SND.setStyle(b.dataset.v); musSeg(); sndButtons(); };
+function sndButtons() {
+  $('sfxBtn').setAttribute('aria-pressed', SND.pref.sfx); $('musBtn').setAttribute('aria-pressed', SND.pref.music);
+  $('sfxBtn').querySelector('span').textContent = SND.pref.sfx ? 'Sound on' : 'Sound off';
+  $('musBtn').querySelector('span').textContent = SND.pref.music ? 'Music on' : 'Music off';
+}
+// turn state changes into sounds by comparing with the last state we heard
+let heard = null;
+function listen() {
+  const me = s.players[ME], h = {seq: s.seq, game: s.gameId || s.seed, att: s.table.length, def: s.table.filter(t => t.d !== null).length, discard: s.discard, trump: s.trump,
+    def0: s.defender, myTurn: s.phase === 'play' && !me.out && (s.defender === ME || (s.attacker === ME && !s.table.length)), hand: me.hand.length, phase: s.phase, round: s.round, lastBy: s.table.length ? s.table[s.table.length - 1].by : -1, defender: s.defender};
+  const p = heard; heard = h;
+  if (!p || p.game !== h.game) { SND.play('shuffle'); return; }
+  if (h.phase === 'over' && p.phase !== 'over') { SND.play(s.durak === ME ? 'lose' : 'win'); return; }
+  if (h.att > p.att) SND.play(h.defender !== p.defender ? 'pass' : 'attack');
+  else if (h.def > p.def) SND.play('defend');
+  if (h.att === 0 && p.att > 0) {
+    SND.play(h.discard > p.discard ? 'bito' : 'take');
+    if (h.hand > p.hand && h.discard > p.discard) setTimeout(() => SND.play('draw', h.hand - p.hand), 380);
+  }
+  if (h.trump !== p.trump) setTimeout(() => SND.play('trump'), 250);
+  if (h.myTurn && !p.myTurn) setTimeout(() => SND.play('turn'), 200);
+}
+
+function toast(t) { SND.play('nope'); const el = $('toast'); el.textContent = t; el.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => el.classList.remove('on'), 1400); }
+
+function myOptions(c) {
+  const opts = [];
+  if (s.defender === ME) {
+    s.table.forEach((t,i) => { if (D.canDefendWith(s, ME, i, c)) opts.push({type:'defend', i, card:c}); });
+    if (D.canPassWith(s, ME, c)) opts.push({type:'pass', card:c});
+  } else if (D.canAttackWith(s, ME, c)) opts.push({type:'attack', card:c});
+  return opts;
+}
+function doAct(a) {
+  if (mode === 'client') { NET.send(a); sel = null; render(); return; }
+  const r = D.act(s, ME, a); if (!r.ok) toast(r.why); sel = null; render();
+  if (mode === 'host') NET.publish();
+}
+function clickHand(c) {
+  if (!s || s.phase !== 'play') return;
+  const o = myOptions(c);
+  if (!o.length) { toast(s.defender === ME ? "That card can't beat or pass" : s.table.length ? 'Only ranks already on the table' : 'Wait for the attack'); return; }
+  if (o.length === 1) return doAct(o[0]);
+  sel = sel === c ? null : c; render();
+}
+function clickPair(i) {
+  if (sel === null) return;
+  if (D.canDefendWith(s, ME, i, sel)) doAct({type:'defend', i, card:sel});
+}
+
+// whose move the turn timer is counting, and how long is left (host clock)
+function turnInfo() { const dl = s && D.turnDeadline(s); if (!dl) return null; return {who: s.table.length ? s.defender : s.attacker, left: dl - Date.now(), total: s.opts.turnSecs * 1000}; }
+function clockFor(i) { const ti = turnInfo(); if (!ti || ti.who !== i) return ''; const left = Math.max(0, ti.left); return `<i class="clock" style="--d:${left}ms;--w:${(left / ti.total).toFixed(3)}"></i>`; }
+function tickClock() {
+  const be = document.getElementById('bclk'), bd = s && D.bitoDeadline(s);
+  if (be && bd) { const bs = Math.max(0, Math.ceil((bd - Date.now()) / 1000)); if (be.textContent !== bs + 's') { be.textContent = bs + 's'; be.classList.toggle('low', bs <= 5); } }
+  const el = document.getElementById('clk'), ti = turnInfo(); if (!el || !ti || ti.who !== ME) return;
+  const sec = Math.max(0, Math.ceil(ti.left / 1000)); if (el.textContent === sec + 's') return;
+  el.textContent = sec + 's'; el.classList.toggle('low', sec <= 5);
+  if (sec <= 5 && sec > 0) SND.play('tick');
+}
+function sweepCards(sw) {
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || !sw.cards.length) return;
+  const target = sw.to === 'discard' ? $('discard') : sw.def === ME ? $('cards') : $('seats').querySelector(`[data-seat="${sw.def}"]`);
+  if (!target) return;
+  const tr = target.getBoundingClientRect(), tx = tr.left + tr.width / 2, ty = tr.top + tr.height / 2;
+  sw.cards.forEach(({el, r}, k) => {
+    el.classList.remove('new', 'tgt'); el.removeAttribute('data-by');
+    Object.assign(el.style, {position: 'fixed', left: r.left + 'px', top: r.top + 'px', margin: '0', zIndex: 8, pointerEvents: 'none'});
+    el.style.setProperty('--cw', sw.cw || '60px');
+    document.body.appendChild(el);
+    const dx = tx - (r.left + r.width / 2), dy = ty - (r.top + r.height / 2), spin = (k % 2 ? 1 : -1) * (8 + k * 3);
+    const end = sw.to === 'discard' ? `translate(${dx}px, ${dy}px) scale(.25) rotate(${spin * 3}deg)` : `translate(${dx}px, ${dy}px) scale(.45) rotate(${spin}deg)`;
+    const a = el.animate([{transform: el.classList.contains('d') ? 'rotate(7deg)' : 'none', opacity: 1}, {opacity: 1, offset: .75}, {transform: end, opacity: 0}],
+      {duration: sw.to === 'discard' ? 700 : 620, delay: k * 45, easing: 'cubic-bezier(.35,.1,.25,1)', fill: 'forwards'});
+    a.onfinish = a.oncancel = () => el.remove();
+  });
+  if (sw.to === 'discard') { const d = $('discard'); d.animate([{scale: 1}, {scale: 1.25, color: '#e8b84a'}, {scale: 1}], {duration: 600, delay: 450}); }
+}
+function render() {
+  if (!s) { $('pauseOv').hidden = true; $('pauseBtn').hidden = true; return; }
+  { const live = s.phase !== 'over', host = mode !== 'client';
+    $('pauseBtn').hidden = !(live && host);
+    $('pauseBtn').querySelector('span').textContent = s.paused ? 'Resume' : 'Pause';
+    $('pauseOv').hidden = !(s.paused && live && $('setup').hidden);
+    $('pauseResume').hidden = !host; $('pauseChat').hidden = mode === 'local';
+    $('pauseTxt').textContent = mode === 'client' ? `${(NET.hostName && NET.hostName()) || 'The host'} paused the game. Hang tight, the clocks are stopped.` : mode === 'host' ? 'The clocks are stopped. Everyone is waiting for you to resume.' : 'The clocks are stopped. Take your time.';
+  }
+  lastSeq = s.seq;
+  listen();
+  const me = s.players[ME];
+  $('trumpSuit').textContent = D.SUITS[s.trump] + '︎';
+  $('trumpSuit').style.color = s.trump === 1 || s.trump === 2 ? 'var(--red)' : 'var(--blk)';
+  const fd = s.faceUp === null ? null : s.deck.indexOf(s.faceUp);
+  $('pileLbl').textContent = s.deck.length ? `Draw pile: ${s.deck.length} left` + (fd === null ? (s.opts.trumpChange ? ', trump card drawn' : '') : `, trump card ${fd === s.deck.length-1 ? 'at the bottom' : (fd+1) + ' from the top'}`) : 'Draw pile empty';
+  gauge($('gauge'), s.deck.length, fd);
+  $('discard').textContent = `Discard ${s.discard}`;
+
+  const n = s.players.length, W = $('stage').clientWidth, H = $('stage').clientHeight;
+  const seatAt = i => { const k = (i - ME + n) % n, th = (90 + k * 360 / n) * Math.PI / 180; return {x: .5 + .41 * Math.cos(th), y: .5 + (k === 0 ? .4 : .37) * Math.sin(th)}; };
+  const playing = s.phase === 'play';
+  $('seats').innerHTML = s.players.map((P,i) => {
+    const q = seatAt(i), def = playing && i === s.defender, att = playing && i === s.attacker;
+    const tag = P.out ? 'Safe, out #' + P.place : mode !== 'local' && !P.bot && i !== ME && !NET.online(P.id) ? 'Offline' : def ? 'Defending' : playing && s.table.length && !P.hand.length ? 'No cards' : playing && s.table.length && s.done[i] ? 'Done' : att ? (s.table.length ? 'Attacking' : 'Leading') : playing && s.table.length ? (D.undefended(s) ? 'Can throw in' : 'Deciding…') : '';
+    return `<div class="seat${def?' def':''}${att?' att':''}${P.out?' out':''}${i===ME?' me':''}" data-seat="${i}" style="left:${(q.x*100).toFixed(2)}%;top:${(q.y*100).toFixed(2)}%;--sc:${SEATC[i]}">
+      <div class="nm">${esc(P.name)}</div>
+      ${i===ME ? `<div class="ct">${P.hand.length} card${P.hand.length===1?'':'s'}</div>` : `<div class="fan">${Array.from({length:Math.min(P.hand.length,7)},()=>'<div class="back"></div>').join('')}<em>${P.hand.length}</em></div>`}
+      <div class="tag">${tag}</div>${clockFor(i)}</div>`;
+  }).join('');
+  // the play zone sits in front of the defender
+  const dq = playing ? seatAt(s.defender) : {x:.5, y:.5};
+  const z = fitZone(s.table.length, W, H, {x: (.5 + (dq.x - .5) * .3) * W, y: (.5 + (dq.y - .5) * .3) * H});
+  const zx = z.x / W, zy = z.y / H, tb = $('table');
+  tb.style.left = z.x + 'px'; tb.style.top = z.y + 'px'; tb.style.width = z.w + 'px'; tb.style.setProperty('--cw', z.cw + 'px');
+  // arrow from the attacker to the defender, bending through the play zone
+  let arrow = '';
+  if (playing && W) {
+    const A = seatAt(s.attacker), B = dq, P0 = [A.x*W, A.y*H], P2 = [B.x*W, B.y*H], C = [zx*W, zy*H];
+    const P1 = [2*C[0] - (P0[0]+P2[0])/2, 2*C[1] - (P0[1]+P2[1])/2];
+    const at = u => [(1-u)**2*P0[0] + 2*(1-u)*u*P1[0] + u*u*P2[0], (1-u)**2*P0[1] + 2*(1-u)*u*P1[1] + u*u*P2[1]];
+    const far = (p, c, r) => Math.hypot(p[0]-c[0], p[1]-c[1]) > r;
+    let t0 = 0, t1 = 1; while (t0 < .5 && !far(at(t0), P0, 62)) t0 += .01; while (t1 > .5 && !far(at(t1), P2, 66)) t1 -= .01;
+    const pts = Array.from({length:25}, (_, k) => at(t0 + (t1 - t0) * k / 24).map(v => v.toFixed(1)).join(','));
+    arrow = `<defs><marker id="ah" viewBox="0 0 10 10" refX="6" refY="5" markerWidth="4" markerHeight="4" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e8b84a"/></marker></defs>
+      <polyline points="${pts.join(' ')}" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="9" stroke-linecap="round"/>
+      <polyline points="${pts.join(' ')}" fill="none" stroke="#e8b84a" stroke-width="4.5" stroke-dasharray="12 9" stroke-linecap="round" marker-end="url(#ah)"/>`;
+  }
+  $('arrows').innerHTML = arrow;
+
+  const sc = sel === null ? null : sel;
+  // remember where the table cards were, so a cleared table can sweep them away
+  const pv = render.pv, gid = s.gameId || s.seed;
+  render.pv = {n: s.table.length, discard: s.discard, def: s.defender, gid};
+  const sweep = pv && pv.gid === gid && pv.n > 0 && s.table.length === 0
+    ? {to: s.discard > pv.discard ? 'discard' : 'take', def: pv.def, cards: [...$('table').querySelectorAll('.card')].map(el => ({el: el.cloneNode(true), r: el.getBoundingClientRect()})), cw: getComputedStyle($('table')).getPropertyValue('--cw')}
+    : null;
+  $('table').innerHTML = s.table.length ? s.table.map((t,i) => {
+    const tgt = sc !== null && t.d === null && D.canDefendWith(s, ME, i, sc);
+    return `<div class="pair${tgt?' tgt':''}" data-i="${i}" style="--sc:${SEATC[t.by]}">${cardHTML(t.a,'a'+(seenT.has(t.a)?'':' new'),`data-by="${t.by}"`)}${t.d!==null?cardHTML(t.d,'d'+(seenT.has(t.d)?'':' new'),`data-by="${t.dby ?? s.defender}"`):''}<span class="by">${t.by===ME?'You':esc(s.players[t.by].name)}</span></div>`;
+  }).join('') : `<div class="empty">${s.phase==='play' ? esc(s.players[s.attacker].name) + (s.attacker===ME?', lead the attack: play any card.':' is about to attack ' + (s.defender===ME?'you.':esc(s.players[s.defender].name)+'.')) : ''}</div>`;
+
+  if (sweep) sweepCards(sweep);
+  for (const el of $('table').querySelectorAll('.card.new')) {
+    const seat = $('seats').querySelector(`[data-seat="${el.dataset.by}"]`); if (!seat) continue;
+    const a = seat.getBoundingClientRect(), c = el.getBoundingClientRect();
+    el.style.setProperty('--fx', (a.left + a.width/2 - c.left - c.width/2).toFixed(0) + 'px');
+    el.style.setProperty('--fy', (a.top + a.height/2 - c.top - c.height/2).toFixed(0) + 'px');
+  }
+
+  // message + buttons
+  let m = '', you = false, b = [];
+  const open = D.undefended(s);
+  const room = s.table.length ? Math.max(0, Math.min(6 - s.table.length, s.players[s.defender].hand.length - open)) : 0;
+  const RN = {11:'J',12:'Q',13:'K',14:'A'};
+  const ranks = [...D.tableRanks(s)].sort((a,b)=>a-b).map(r => (RN[r]||r) + 's').join(', ');
+  const cap = s.table.length ? ` · attacks ${s.table.length} of ${s.table.length + room}` : '';
+  if (s.phase === 'over') m = 'Game over';
+  else if (s.phase === 'trumpPlace') m = s.pending.p === ME ? 'Place the new trump card' : `${esc(s.players[s.pending.p].name)} is placing the new trump card`;
+  else if (me.out) m = 'You are safe. Watching the rest.';
+  else if (s.defender === ME) {
+    you = true;
+    m = !s.table.length ? 'You are defending. Get ready.' : open ? (sel !== null ? 'Tap a gold-ringed card to beat it' + (D.canPassWith(s,ME,sel)?', or pass':'') : 'Defend: tap a card to beat an attack' + (s.opts.passing && s.table.every(t=>t.d===null)?', or a same-rank card to pass':'')) : 'All beaten. Waiting for throw-ins…';
+    if (open) b.push(`<button class="warn" data-a="take">Take ${s.table.reduce((n,t)=>n+(t.d===null?1:2),0)}</button>`);
+    if (sel !== null && D.canPassWith(s, ME, sel)) b.push(`<button class="pri" data-a="pass">Pass to ${esc(s.players[D.passTarget(s)].name)}</button>`);
+  } else if (!s.table.length) { you = s.attacker === ME; m = you ? 'Your attack: tap any card' : `${esc(s.players[s.attacker].name)} is leading`; }
+  else {
+    const can = D.canThrowAny(s, ME), dn = esc(s.players[s.defender].name);
+    you = !s.done[ME] && me.hand.length > 0;
+    if (!me.hand.length) m = open ? `${dn} is defending` : 'Waiting for the others…';
+    else if (s.done[ME]) m = open ? `You are done adding. ${dn} is defending` : 'You are done. Waiting for the others…';
+    else if (open) m = can ? `Throw in ${ranks}, or tap Done` : `${dn} is defending. Tap Done if you won't add`;
+    else m = can ? `${dn} beat everything. Throw in ${ranks}, or tap Done` : `${dn} beat everything. Add a card or tap Done`;
+    if (you) b.push(`<button class="pri" data-a="done">${open ? 'Done adding' : 'Done'}</button>`);
+  }
+  if (s.phase === 'play' && !me.out) m += cap;
+  { const ti = turnInfo(); if (ti && ti.who === ME && s.phase === 'play') m += ' · <span class="clk" id="clk"></span>'; }
+  if (D.bitoDeadline(s)) m += ' · discard in <span class="clk" id="bclk"></span>';
+  $('msg').innerHTML = m; $('msg').className = 'msg' + (you ? ' you' : ''); tickClock();
+  if (mode === 'host' && s.phase !== 'over' && NET.offlineCount()) b.push(`<button data-a="subs">Bots play for offline (${NET.offlineCount()})</button>`);
+  $('btns').innerHTML = b.join('');
+  if (mode === 'client' && !NET.hostOnline()) { $('msg').textContent = 'The host is offline. The game continues when they return.'; $('msg').className = 'msg'; }
+
+  // hand
+  const h = sortHand(me.hand), bw = $('hand').clientWidth < 520 ? 58 : 82, hw = $('hand').clientWidth - 32 - bw, cw = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--cw')) || 74;
+  const ov = h.length > 1 ? Math.min(6, (hw - h.length * cw) / (h.length - 1)) : 0;
+  const tbg = $('tbadge');
+  tbg.hidden = false; $('tbSuit').textContent = D.SUITS[s.trump] + '\uFE0E'; tbg.classList.toggle('r', s.trump === 1 || s.trump === 2);
+  tbg.setAttribute('aria-label', 'Trump is ' + ['spades','hearts','diamonds','clubs'][s.trump]);
+  if (render.tr !== undefined && render.tr !== s.trump) { tbg.classList.remove('pulse'); void tbg.offsetWidth; tbg.classList.add('pulse'); }
+  render.tr = s.trump;
+  $('cards').innerHTML = h.map((c,i) => {
+    const ok = s.phase === 'play' && myOptions(c).length > 0;
+    const k = h.length > 1 ? i - (h.length - 1) / 2 : 0, rot = k * Math.min(2.4, 26 / h.length), y = Math.abs(rot) ** 1.6 * 0.9;
+    return cardHTML(c, (ok?'ok':'no') + (sel===c?' sel':'') + (seenH.has(c)?'':' new'), `tabindex="0" role="button" data-c="${c}" style="margin-left:${i?ov:0}px;--r:${rot.toFixed(2)}deg;--y:${y.toFixed(1)}px"`);
+  }).join('');
+
+  seenT = new Set(s.table.flatMap(x => [x.a, x.d])); seenH = new Set(me.hand);
+  $('log').innerHTML = s.log.slice(-18).map(l => `<p>${esc(l)}</p>`).join('');
+
+  // trump placement dialog
+  const mine = s.phase === 'trumpPlace' && s.pending.p === ME;
+  if (mine && $('placeOv').hidden) { placePos = s.deck.length; $('placeRange').max = s.deck.length; $('placeRange').value = placePos; }
+  $('placeOv').hidden = !mine;
+  if (mine) { $('placeCard').innerHTML = cardHTML(s.pending.card); drawPlace(); }
+
+  if (s.phase === 'over' && $('overOv').hidden && $('setup').hidden) {
+    const lost = s.durak === ME;
+    $('overTitle').textContent = s.durak === null ? 'A draw' : lost ? 'You are the Idiot' : `${s.players[s.durak].name} is the Idiot`;
+    $('overText').textContent = s.durak === null ? 'Everyone went out together.' : lost ? 'Left holding cards. Shuffle up and try again.' : `You finished ${me.place ? '#' + me.place : 'safe'}. Well played.`;
+    $('againBtn').hidden = mode === 'client'; $('againBtn').textContent = mode === 'host' ? 'Deal again' : 'Play again';
+    $('setupBtn').textContent = mode === 'host' ? 'Close table' : mode === 'client' ? 'Leave table' : 'Change setup';
+    if (mode === 'client') $('overText').textContent += ' Waiting for the host to deal again.';
+    $('overOv').hidden = false;
+    if (mode !== 'local') NET.chatUI();
+  }
+}
+// find the biggest card size and row count whose block fits on the open felt without touching a seat,
+// placed as close as possible to the defender
+function fitZone(k, W, H, target) {
+  const sr = $('stage').getBoundingClientRect(), pad = 6;
+  const seats = [...$('seats').children].map(e => { const r = e.getBoundingClientRect(); return {l:r.left-sr.left-pad, t:r.top-sr.top-pad, r:r.right-sr.left+pad, b:r.bottom-sr.top+pad}; });
+  const place = (w, h) => {
+    let best = null;
+    for (let i = 0; i <= 16; i++) for (let j = 0; j <= 16; j++) {
+      const x = w/2 + (W - w) * i / 16, y = h/2 + (H - h) * j / 16;
+      if (w > W || h > H) return null;
+      const L = x - w/2, T = y - h/2, Rr = x + w/2, B = y + h/2;
+      if (seats.some(q => L < q.r && Rr > q.l && T < q.b && B > q.t)) continue;
+      const d = Math.hypot(x - target.x, y - target.y);
+      if (!best || d < best.d) best = {x, y, d};
+    }
+    return best;
+  };
+  if (!k) { const w = Math.min(320, W * .6), h = 64, p = place(w, h); return {cw: 60, w, ...(p || {x: W/2, y: H/2})}; }
+  const top = W < 600 ? 58 : 72;
+  for (let cw = top; cw >= 30; cw -= 2) for (let r = 1; r <= Math.min(3, k); r++) {
+    const c = Math.ceil(k / r), w = c * cw * 1.19 + (c - 1) * 14 + 16, h = r * (cw * 1.77 + 22) + (r - 1) * 14 + 16;
+    const p = place(w, h); if (p) return {cw, w, x: p.x, y: p.y};
+  }
+  const c = Math.ceil(k / 2); return {cw: 30, w: c * 30 * 1.19 + (c - 1) * 14 + 16, x: W/2, y: H/2};
+}
+function drawPlace() {
+  const n = s.deck.length;
+  // preview: deck with the new card inserted at placePos
+  let h = ''; for (let i = 0; i <= n; i++) h += `<i class="${i===placePos?'sel':''}"></i>`;
+  $('placeGauge').innerHTML = h;
+  $('placePos').textContent = placePos >= n ? 'At the bottom (last card drawn)' : placePos === 0 ? 'On top (next card drawn)' : `${placePos + 1} from the top`;
+}
+
+// events
+$('hand').addEventListener('click', e => { const el = e.target.closest('[data-c]'); if (el) clickHand(+el.dataset.c); });
+$('hand').addEventListener('keydown', e => { if ((e.key==='Enter'||e.key===' ') && e.target.dataset.c) { e.preventDefault(); clickHand(+e.target.dataset.c); } });
+$('table').addEventListener('click', e => { const el = e.target.closest('[data-i]'); if (el) clickPair(+el.dataset.i); });
+$('btns').addEventListener('click', e => {
+  const a = e.target.closest('button')?.dataset.a; if (!a) return;
+  if (a === 'subs') NET.botsTakeOver(); else if (a === 'pass') doAct({type:'pass', card:sel}); else doAct({type:a});
+});
+$('newBtn').onclick = openSetup;
+document.addEventListener('submit', e => { const f = e.target.closest('.chatform'); if (!f) return; e.preventDefault(); const inp = f.querySelector('input'); const v = inp.value.trim(); if (!v) return; NET.chat(v); inp.value = ''; });
+$('chatBtn').onclick = e => { e.stopPropagation(); const open = $('chatPop').hidden; $('chatPop').hidden = !open; if (open) { NET.clearUnread(); const i = $('chatPop').querySelector('input'); i && i.focus(); } };
+$('chatPop').onclick = e => e.stopPropagation();
+$('chatClose').onclick = () => { $('chatPop').hidden = true; };
+document.addEventListener('click', e => { if (!$('chatPop').hidden && !e.target.closest('#chatPop')) $('chatPop').hidden = true; });
+$('sortBtn').onclick = e => { e.stopPropagation(); const open = $('sortPop').hidden; sortPanel(); $('sortPop').hidden = !open; $('sortBtn').setAttribute('aria-expanded', open); };
+$('sortPop').onclick = e => { e.stopPropagation(); const b = e.target.closest('[data-k]'); if (!b) return; srt[b.dataset.k] = b.dataset.v; try { localStorage.setItem('idiot.sort', JSON.stringify(srt)); } catch (x) {} sortPanel(); seenH = new Set(s ? s.players[ME].hand : []); render(); };
+$('sortDone').onclick = () => { $('sortPop').hidden = true; $('sortBtn').setAttribute('aria-expanded', false); };
+document.addEventListener('click', e => { if (!$('sortPop').hidden && !e.target.closest('#sortPop')) { $('sortPop').hidden = true; $('sortBtn').setAttribute('aria-expanded', false); } });
+$('sfxBtn').onclick = () => { SND.toggleSfx(); sndButtons(); };
+const closeMus = () => { $('musPop').hidden = true; $('musBtn').setAttribute('aria-expanded', false); };
+$('musBtn').onclick = e => { e.stopPropagation(); const open = $('musPop').hidden; musSeg(); $('musPop').hidden = !open; $('musBtn').setAttribute('aria-expanded', open); };
+$('musPop').onclick = e => e.stopPropagation();
+$('musDone').onclick = closeMus;
+document.addEventListener('click', e => { if (!$('musPop').hidden && !e.target.closest('#musPop')) closeMus(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') closeMus(); });
+// pausing: the host (or you, in practice) can freeze the game; every clock stops until resume
+function setPause(on) {
+  if (!s || mode === 'client') return;
+  if (D.setPaused(s, on, Date.now(), mode === 'host' ? s.players[ME].name : 'You')) { render(); if (mode === 'host') NET.publish(); }
+}
+$('pauseBtn').onclick = () => setPause(!(s && s.paused));
+$('pauseResume').onclick = () => setPause(false);
+$('pauseChat').onclick = e => $('chatBtn').onclick(e);
+sndButtons();
+$('dealBtn').onclick = deal;
+$('resumeBtn').onclick = () => { $('setup').hidden = true; };
+$('againBtn').onclick = () => mode === 'host' ? NET.startGame() : deal();
+$('setupBtn').onclick = () => mode === 'host' ? NET.close() : mode === 'client' ? NET.leave() : openSetup();
+$('quitBtn').onclick = () => mode === 'host' ? NET.close() : NET.leave();
+$('tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (!b) return; for (const x of $('tabs').children) x.setAttribute('aria-pressed', x === b); $('onPane').hidden = b.dataset.tab !== 'on'; $('botPane').hidden = b.dataset.tab !== 'bot'; };
+$('placeRange').oninput = e => { placePos = +e.target.value; drawPlace(); };
+$('placeBtn').onclick = () => doAct({type:'place', pos:placePos});
+$('placeBottom').onclick = () => doAct({type:'place', pos:s.deck.length});
+$('placeRand').onclick = () => { placePos = Math.floor(Math.random() * (s.deck.length + 1)); $('placeRange').value = placePos; drawPlace(); };
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('sortPop').hidden = true; if (sel !== null) { sel = null; render(); } } });
+const ro = new ResizeObserver(() => render()); ro.observe($('hand')); ro.observe($('stage'));
+
+// ---------- online play ----------
+// The host's browser is the referee: it runs the engine and the bots, broadcasts the public table over the
+// table's live room, saves it to the shared db for late joiners, and seals each hand so only its owner can read it.
+const NET = (() => {
+  const TIDS = ['t1','t2','t3','t4','t5'], STALE = 10 * 60 * 1000;
+  let db = null, room = null, uid = null, canWrite = null, ready = false, why = 'Connecting to Claude…';
+  let tables = {}, tid = null, rm = null, T = null, unsub = [], peersBy = new Set(), hostOn = true, lastPub = -1, joinTimer = null;
+  let keys = null, myPub = null; const kc = {};
+  const subtle = window.crypto && window.crypto.subtle;
+  const b64 = buf => { let s = ''; new Uint8Array(buf).forEach(b => s += String.fromCharCode(b)); return btoa(s); };
+  const unb64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+  const sleep = ms => new Promise(r => setTimeout(r, ms));
+  const stale = d => !d || d.status === 'closed' || !d.updatedAt || Date.now() - d.updatedAt > STALE;
+  const clean = v => String(v || '').replace(/[\u0000-\u001f]/g, '').trim().slice(0, 16);
+
+  async function initKeys() {
+    if (!subtle) return;
+    try {
+      let saved = null; try { saved = JSON.parse(localStorage.getItem('idiot.key') || 'null'); } catch (e) {}
+      if (saved && saved.priv && saved.pub) { keys = {priv: await subtle.importKey('jwk', saved.priv, {name:'ECDH', namedCurve:'P-256'}, true, ['deriveKey'])}; myPub = saved.pub; return; }
+      const kp = await subtle.generateKey({name:'ECDH', namedCurve:'P-256'}, true, ['deriveKey']);
+      keys = {priv: kp.privateKey}; myPub = b64(await subtle.exportKey('raw', kp.publicKey));
+      try { localStorage.setItem('idiot.key', JSON.stringify({priv: await subtle.exportKey('jwk', kp.privateKey), pub: myPub})); } catch (e) {}
+    } catch (e) { keys = null; myPub = null; }
+  }
+  function aes(pub) {
+    if (!kc[pub]) kc[pub] = subtle.importKey('raw', unb64(pub), {name:'ECDH', namedCurve:'P-256'}, false, [])
+      .then(pk => subtle.deriveKey({name:'ECDH', public: pk}, keys.priv, {name:'AES-GCM', length:256}, false, ['encrypt','decrypt']));
+    return kc[pub];
+  }
+  async function seal(pub, obj) {
+    const txt = new TextEncoder().encode(JSON.stringify(obj));
+    if (!keys || !pub) return 'p:' + b64(txt);
+    const iv = crypto.getRandomValues(new Uint8Array(12)), ct = await subtle.encrypt({name:'AES-GCM', iv}, await aes(pub), txt);
+    const out = new Uint8Array(12 + ct.byteLength); out.set(iv); out.set(new Uint8Array(ct), 12); return 'e:' + b64(out);
+  }
+  async function unseal(pub, str) {
+    if (typeof str !== 'string') return null;
+    if (str.startsWith('p:')) return JSON.parse(new TextDecoder().decode(unb64(str.slice(2))));
+    if (!keys || !pub) return null;
+    const raw = unb64(str.slice(2));
+    return JSON.parse(new TextDecoder().decode(await subtle.decrypt({name:'AES-GCM', iv: raw.slice(0, 12)}, await aes(pub), raw.slice(12))));
+  }
+
+  async function boot() {
+    if (!window.claude || !window.claude.use) { why = 'Online tables work when this page is opened on claude.ai. Practice against bots works anywhere.'; lobby(); return; }
+    const get = n => window.claude.use(n).catch(() => null);
+    const [d, r, u] = await Promise.all([get('db'), get('room'), get('user')]);
+    db = d; room = r;
+    if (u) { try { uid = await u.id(); } catch (e) {} try { canWrite = await u.can('data.write'); } catch (e) {} }
+    if (!db || !room || !uid) { why = 'Sign in to Claude to host or join online tables. Practice against bots works without signing in.'; lobby(); return; }
+    if (canWrite === false) why = 'You can see the tables, but hosting or joining needs Contributor access to this page. Ask the person who shared it.';
+    else why = '';
+    await initKeys();
+    const t0 = setTimeout(() => { if (!ready) { why = 'Still reaching the tables…'; lobby(); } }, 10000);
+    db.collection('tables').onSnapshot(snap => {
+      clearTimeout(t0); ready = true; if (why === 'Still reaching the tables…') why = '';
+      tables = {}; snap.docs.forEach(x => { if (x.exists) tables[x.id] = x.data(); });
+      lobby();
+    }, e => { clearTimeout(t0); why = 'The online tables could not be reached (' + e.code + ').'; lobby(); });
+    lobby();
+  }
+
+  // ----- lobby list -----
+  function lobby() {
+    const el = $('tables'); if (!el) return;
+    $('netNote').textContent = why; $('netNote').hidden = !why;
+    const live = ready && canWrite !== false;
+    el.innerHTML = TIDS.map((t, k) => {
+      const d = tables[t], n = k + 1;
+      let info = 'Open', btn = live && mode === 'local' ? `<button class="pri" data-host="${t}">Host</button>` : '';
+      if (d && !stale(d)) {
+        const seats = Array.isArray(d.seats) ? d.seats : [], mine = seats.some(x => x.uid === uid), count = seats.length;
+        if (d.hostId === uid) { info = 'You are hosting'; btn = live && mode === 'local' ? `<button class="pri" data-resume="${t}">Resume</button>` : ''; }
+        else if (d.status === 'waiting') { info = `${esc(clean(d.hostName) || 'Someone')} is waiting · ${count} of 6 seats`; btn = live && mode === 'local' ? `<button class="pri" data-join="${t}">${mine ? 'Rejoin' : 'Join'}</button>` : ''; }
+        else { info = `In play · ${count} players` + (mine ? ' · you have a seat' : ''); btn = live && mode === 'local' && mine ? `<button class="pri" data-join="${t}">Rejoin</button>` : ''; }
+      }
+      if (tid === t) { info = mode === 'host' ? 'Your table' : 'You are here'; btn = ''; }
+      return `<div class="tbl"><div><b>Table ${n}</b><small>${info}</small></div>${btn}</div>`;
+    }).join('');
+  }
+
+  // ----- shared plumbing -----
+  async function enter() {
+    rm = await room.join('idiot-' + tid);
+    unsub.push(rm.on('join', onJoin), rm.on('leave', onLeave), rm.on('act', onAct), rm.on('state', onState), rm.on('rej', onRej), rm.on('chat', onChat), rm.on('bye', onBye));
+    unsub.push(rm.onPeers(ch => {
+      peersBy = new Set(ch.peers.map(p => p.by).filter(Boolean));
+      if (mode === 'host') { if (ch.joined.some(p => !p.isMe)) publish(); }
+      else if (T) { const was = hostOn; hostOn = peersBy.has(T.hostId); if (hostOn && !was) sendJoin(); }
+      if (s) render(); else showRoom();
+    }));
+    unsub.push(db.doc('tables/' + tid).onSnapshot(onDoc, () => {}));
+  }
+  function exit(notice) {
+    $('kickNote').textContent = notice || ''; $('kickNote').hidden = !notice;
+    if (notice) { for (const x of $('tabs').children) x.setAttribute('aria-pressed', x.dataset.tab === 'on'); $('onPane').hidden = false; $('botPane').hidden = true; }
+    unsub.forEach(f => { try { f(); } catch (e) {} }); unsub = [];
+    if (rm) rm.leave().catch(() => {});
+    clearInterval(joinTimer); chatLog = []; unread = 0; rm = null; tid = null; T = null; mode = 'local'; ME = 0; s = null; lastPub = -1; chatUI();
+    ['seats','table','cards','btns','arrows','log'].forEach(id => { $(id).innerHTML = ''; }); $('msg').textContent = ''; $('tbadge').hidden = true;
+    $('roomOv').hidden = true; $('overOv').hidden = true; $('pauseOv').hidden = true;
+    openSetup(); lobby();
+  }
+  const slim = () => ({status: T.status, hostId: T.hostId, hostName: T.hostName, hostPub: T.hostPub, opts: T.opts, speed: T.speed, seats: T.seats.map(x => ({uid: x.uid || null, name: x.name, bot: !!x.bot}))});
+  function pubState(g) {
+    return {gameId: g.gameId, seq: g.seq, phase: g.phase, trump: g.trump, faceUp: g.faceUp, faceUpDepth: g.faceUp === null ? null : g.deck.indexOf(g.faceUp),
+      deckCount: g.deck.length, discard: g.discard, table: g.table, attacker: g.attacker, defender: g.defender, lead: g.lead, done: g.done,
+      pending: g.pending, durak: g.durak, round: g.round, places: g.places, log: g.log.slice(-8), opts: g.opts, lastChange: g.lastChange, paused: g.paused || null,
+      players: g.players.map(p => ({id: p.id, name: p.name, bot: !!p.bot, sub: !!p.sub, out: p.out, place: p.place, count: p.hand.length}))};
+  }
+
+  // ----- host -----
+  async function host(t, resume) {
+    if (mode !== 'local') return;
+    $('kickNote').hidden = true;
+    cfg.name = clean($('nameIn').value) || 'Host';
+    const ref = db.doc('tables/' + t);
+    try {
+      const L = await ref.acquire({holder: uid, ttlMs: 5000});
+      if (!L.acquired) return toast('Someone is grabbing that table. Try another.');
+      const cur = await ref.get(), d = cur.exists ? cur.data() : null;
+      if (d && d.hostId !== uid && !stale(d)) return toast('That table was just taken');
+      tid = t; mode = 'host';
+      if (resume && d && d.hostId === uid) {
+        T = JSON.parse(JSON.stringify(d)); delete T.g; delete T.h; T.hostPub = myPub; chatLog = Array.isArray(T.chat) ? T.chat.slice() : [];
+        const me = T.seats.find(x => x.uid === uid); if (me) me.pub = myPub;
+        const priv = await db.collection('data/users/' + uid).doc('host-' + t).get();
+        const saved = priv.exists ? priv.data() : null;
+        if (T.status !== 'waiting' && saved && saved.s) { s = JSON.parse(JSON.stringify(saved.s)); ME = 0; botAt = {}; sel = null; lastSeq = -1; }
+        else T.status = 'waiting';
+      } else {
+        T = {status: 'waiting', hostId: uid, hostName: cfg.name, hostPub: myPub, opts: {passing: cfg.passing, trumpChange: cfg.trumpChange, turnSecs: 60}, speed: cfg.speed,
+          seats: [{uid, name: cfg.name, bot: false, pub: myPub}], updatedAt: Date.now()};
+      }
+      chatUI(); await enter(); await publish(true);
+      if (s && T.status !== 'waiting') { $('setup').hidden = true; render(); } else showRoom();
+    } catch (e) { toast("Couldn't open the table" + (e && e.code ? ' (' + e.code + ')' : '')); if (mode === 'host') exit(); }
+  }
+  function onJoin(m) {
+    if (mode !== 'host' || !m.by || m.by === uid) return;
+    const d = m.data || {}, name = clean(d.name) || 'Player', pub = typeof d.pub === 'string' && d.pub.length < 200 ? d.pub : null;
+    const seat = T.seats.find(x => x.uid === m.by);
+    if (seat) { seat.pub = pub; if (T.status === 'waiting') seat.name = name; if (s) { const P = s.players.find(p => p.id === m.by); if (P && P.sub) { P.bot = false; P.sub = false; s.seq++; } } }
+    else if (T.status === 'waiting' && T.seats.length < 6) T.seats.push({uid: m.by, name, bot: false, pub});
+    else { rm.emit('rej', {to: m.by, why: T.status === 'waiting' ? 'That table is full' : 'That game already started'}).catch(() => {}); return; }
+    publish(true); showRoom();
+  }
+  function onLeave(m) {
+    if (mode !== 'host' || T.status !== 'waiting' || !m.by) return;
+    T.seats = T.seats.filter(x => x.uid !== m.by); publish(true); showRoom();
+  }
+  const TYPES = ['attack','defend','pass','take','done','place'];
+  function onAct(m) {
+    if (mode !== 'host' || !s || !m.by) return;
+    const i = s.players.findIndex(p => p.id === m.by && !p.bot); if (i < 0) return;
+    const a = (m.data || {}).a || {}; if (!TYPES.includes(a.type)) return;
+    const r = D.act(s, i, {type: a.type, card: a.card | 0, i: a.i | 0, pos: a.pos | 0}, Date.now());
+    if (!r.ok) rm.emit('rej', {to: m.by, why: r.why}).catch(() => {});
+    else { render(); publish(); }
+  }
+  let pBusy = false, pAgain = false;
+  async function publish(force) {
+    if (mode !== 'host' || !T) return;
+    if (!force && s && s.seq === lastPub) return;
+    if (pBusy) { pAgain = true; return; }
+    pBusy = true;
+    try {
+      do {
+        pAgain = false; T.updatedAt = Date.now(); lastPub = s ? s.seq : -1;
+        let g = null, h = null;
+        if (s && T.status !== 'waiting') {
+          g = pubState(s); h = {};
+          for (const P of s.players) { if (P.bot && !P.sub || P.id === uid) continue; const seat = T.seats.find(x => x.uid === P.id); h[P.id] = await seal(seat && seat.pub, P.hand); }
+        }
+        const msg = {t: slim(), g, h};
+        while (g && g.log.length && JSON.stringify(msg).length > 3800) g.log.shift();
+        if (rm) rm.emit('state', msg).catch(() => {});
+        T.g = g; T.h = h; saveDoc(); savePriv();
+      } while (pAgain);
+    } finally { pBusy = false; }
+  }
+  let dBusy = false, dAgain = false, vBusy = false, vAgain = false;
+  async function saveDoc() {
+    if (dBusy) { dAgain = true; return; } dBusy = true;
+    try { do { dAgain = false; const id = tid; if (!id || mode !== 'host') break; await db.doc('tables/' + id).set(JSON.parse(JSON.stringify(T))); await sleep(500); } while (dAgain); }
+    catch (e) { if (e && e.code === 'quota_exceeded') toast('The table storage is full'); }
+    finally { dBusy = false; }
+  }
+  async function savePriv() {
+    if (vBusy) { vAgain = true; return; } vBusy = true;
+    try { do { vAgain = false; const id = tid; if (!id || mode !== 'host' || !s) break; await db.collection('data/users/' + uid).doc('host-' + id).set({s: JSON.parse(JSON.stringify(s)), at: Date.now()}); await sleep(1500); } while (vAgain); }
+    catch (e) {} finally { vBusy = false; }
+  }
+  setInterval(() => { if (mode === 'host') publish(true); }, 120000); // keeps the table from looking abandoned
+  function startGame() {
+    if (mode !== 'host' || T.seats.length < 2) return;
+    const players = T.seats.map((x, k) => ({id: x.bot ? (x.botId || 'bot' + k) : x.uid, name: x.name, bot: !!x.bot}));
+    s = D.newGame(players, T.opts, (Math.random() * 2 ** 31) | 0); s.gameId = Math.random().toString(36).slice(2, 10);
+    T.status = 'playing'; ME = 0; botAt = {}; sel = null; lastSeq = -1;
+    $('roomOv').hidden = true; $('overOv').hidden = true; $('setup').hidden = true;
+    render(); publish(true);
+  }
+  function onBye(m) { if (mode === 'client' && T && m.by === T.hostId) exit('The host shut down the table.'); }
+  async function close() {
+    if (rm) { try { await rm.emit('bye', {}); } catch (e) {} }
+    const id = tid; exit();
+    try { await db.doc('tables/' + id).delete(); } catch (e) {}
+    try { await db.collection('data/users/' + uid).doc('host-' + id).delete(); } catch (e) {}
+  }
+  function botsTakeOver() {
+    if (mode !== 'host' || !s) return;
+    s.players.forEach(P => { if (!P.bot && P.id !== uid && !peersBy.has(P.id)) { P.bot = true; P.sub = true; } });
+    s.seq++; render();
+  }
+
+  // ----- client -----
+  async function join(t) {
+    if (mode !== 'local') return;
+    $('kickNote').hidden = true;
+    cfg.name = clean($('nameIn').value) || 'Player';
+    tid = t; mode = 'client'; T = JSON.parse(JSON.stringify(tables[t] || {})); hostOn = true;
+    try { await enter(); } catch (e) { toast("Couldn't join that table"); exit(); return; }
+    sendJoin(); showRoom();
+    joinTimer = setInterval(() => { if (mode === 'client' && T && T.status === 'waiting' && !T.seats.some(x => x.uid === uid)) sendJoin(); }, 4000);
+    chatLog = Array.isArray(T.chat) ? T.chat.slice(-60) : []; chatUI();
+    if (T.g) apply(T, T.g, T.h);
+  }
+  function sendJoin() { if (rm) rm.emit('join', {name: cfg.name, pub: myPub}).catch(() => {}); }
+  function onState(m) { if (mode === 'client' && T && m.by === T.hostId && m.data) apply(m.data.t, m.data.g, m.data.h); }
+  function onDoc(snap) {
+    if (mode !== 'client') return;
+    const cached = snap.metadata && snap.metadata.fromCache;
+    if (!snap.exists) { if (!cached) exit('The host shut down the table.'); return; }
+    const d = snap.data();
+    if (d.hostId !== T.hostId) {
+      if (cached) return;                       // an old saved copy, not the live table: wait for the real one
+      if (!s && d.status === 'waiting') {       // still in the waiting room: just follow the current host
+        T = d; hostOn = peersBy.has(T.hostId); sendJoin();
+      } else { exit('That table has a new host.'); return; }
+    }
+    if (!chatLog.length && Array.isArray(d.chat) && d.chat.length) { chatLog = d.chat.slice(-60); chatUI(); }
+    apply(d, d.g, d.h);
+  }
+  function onRej(m) {
+    if (mode !== 'client' || !T || m.by !== T.hostId || !m.data || m.data.to !== uid) return;
+    toast(String(m.data.why || 'Not allowed').slice(0, 60));
+    if (!T.seats.some(x => x.uid === uid)) exit();
+  }
+  // ----- table chat: live over the room, last 30 kept in the table doc by the host -----
+  let chatLog = [], unread = 0, lastSent = 0;
+  const seatColor = by => { const i = T && Array.isArray(T.seats) ? T.seats.findIndex(x => x.uid === by) : -1; return i >= 0 ? SEATC[i] : '#a9c4b8'; };
+  const seatName = (by, fallback) => { const x = T && Array.isArray(T.seats) ? T.seats.find(y => y.uid === by) : null; return clean(x ? x.name : fallback) || 'Someone'; };
+  function onChat(m) {
+    const d = m.data || {}, text = String(d.text || '').replace(/[\u0000-\u001f]/g, ' ').trim().slice(0, 200);
+    if (!text || !m.by) return;
+    chatLog.push({by: m.by, name: clean(d.name), text, at: Date.now()}); if (chatLog.length > 60) chatLog.shift();
+    if (mode === 'host') { T.chat = chatLog.slice(-30); saveDoc(); }
+    const seen = !$('chatPop').hidden || !$('roomOv').hidden || !$('overOv').hidden || window.innerWidth >= 1000;
+    if (m.by !== uid) { SND.play('chat'); if (!seen) unread++; }
+    chatUI();
+  }
+  function chatUI() {
+    const online = mode !== 'local';
+    $('railChat').hidden = !online; $('chatBtn').hidden = !online; $('overChat').hidden = !online;
+    if (!online) $('chatPop').hidden = true;
+    $('chatBadge').hidden = !unread; $('chatBadge').textContent = unread > 9 ? '9+' : unread;
+    const html = chatLog.length ? chatLog.map(c => `<p style="--sc:${seatColor(c.by)}"><b>${esc(seatName(c.by, c.name))}</b>${esc(c.text)}</p>`).join('') : '<p class="empty">No messages yet. Say hi!</p>';
+    document.querySelectorAll('.chatlist').forEach(el => { const end = el.scrollHeight - el.scrollTop - el.clientHeight < 40; el.innerHTML = html; if (end || true) el.scrollTop = el.scrollHeight; });
+  }
+  function sendChat(text) {
+    if (!rm) return toast('Not at a table');
+    if (Date.now() - lastSent < 600) return; lastSent = Date.now();
+    rm.emit('chat', {text: text.slice(0, 200), name: cfg.name}).catch(() => toast('Message not sent'));
+  }
+  let applying = 0;
+  async function apply(t, g, h) {
+    if (!t || !Array.isArray(t.seats)) return;
+    T = Object.assign(T || {}, t);
+    if (t.status === 'waiting') { if (s) { s = null; $('overOv').hidden = true; } showRoom(); return; }
+    if (!g || !Array.isArray(g.players)) return;
+    if (s && s.gameId === g.gameId && g.seq <= s.seq) return;
+    const me = g.players.findIndex(p => p.id === uid);
+    if (me < 0) { exit('That game started without you.'); return; }
+    const ticket = ++applying;
+    let hand = null; try { hand = await unseal(t.hostPub, h && h[uid]); } catch (e) {}
+    if (ticket !== applying) return;
+    if (!Array.isArray(hand)) { sendJoin(); return; }
+    const deck = Array(g.deckCount).fill(-1); if (g.faceUpDepth !== null && g.faceUpDepth >= 0) deck[g.faceUpDepth] = g.faceUp;
+    const fresh = !s || s.gameId !== g.gameId;
+    ME = me;
+    s = Object.assign({}, g, {deck, players: g.players.map((p, i) => Object.assign({}, p, {hand: i === me ? hand : Array(p.count).fill(-1)}))});
+    if (fresh) { $('overOv').hidden = true; sel = null; }
+    $('roomOv').hidden = true; $('setup').hidden = true; clearInterval(joinTimer);
+    render();
+  }
+  function leave() { if (rm) rm.emit('leave', {}).catch(() => {}); exit(); }
+
+  // ----- waiting room -----
+  function showRoom() {
+    if (!T || mode === 'local' || (s && T.status !== 'waiting')) return;
+    const n = TIDS.indexOf(tid) + 1, isHost = mode === 'host';
+    $('roomTitle').textContent = `Table ${n}`;
+    $('roomSub').textContent = isHost ? `Friends open this same link, then tap Join on Table ${n}. You can fill empty seats with bots.`
+      : !hostOn ? 'The host is offline. You will be seated when they come back.'
+      : T.seats.some(x => x.uid === uid) ? `Waiting for ${clean(T.hostName) || 'the host'} to start the game.` : 'Asking the host for a seat…';
+    $('roomSeats').innerHTML = T.seats.map((x, i) => `<div class="sl" style="--sc:${SEATC[i]}"><b>${esc(clean(x.name) || 'Player')}</b><small>${[x.uid === T.hostId ? 'Host' : '', x.uid === uid ? 'You' : '', x.bot ? 'Bot' : '', mode === 'host' && !x.bot && x.uid !== uid && !peersBy.has(x.uid) ? 'Offline' : ''].filter(Boolean).join(' · ')}</small>${isHost && i > 0 ? `<button data-kick="${i}" aria-label="Remove">Remove</button>` : ''}</div>`).join('')
+      + Array.from({length: 6 - T.seats.length}, () => '<div class="sl empty"><small>Empty seat</small></div>').join('');
+    $('hostCtl').hidden = !isHost;
+    $('roomRules').textContent = `Rules: passing ${T.opts && T.opts.passing ? 'on' : 'off'}, moving trump ${T.opts && T.opts.trumpChange ? 'on' : 'off'}, turn timer ${T.opts && T.opts.turnSecs ? T.opts.turnSecs + ' seconds' : 'off'}.`;
+    if (isHost) timerSeg($('rTm'), T.opts.turnSecs | 0, setTm);
+    $('roomRules').hidden = isHost;
+    if (isHost) {
+      $('rPass').checked = !!T.opts.passing; $('rTrump').checked = !!T.opts.trumpChange;
+      $('rSpd').innerHTML = Object.keys(SPEEDS).map(k => `<button type="button" data-v="${k}" aria-pressed="${T.speed === k}">${k}</button>`).join('');
+      $('addBot').disabled = T.seats.length >= 6;
+    }
+    $('startBtn').hidden = !isHost; $('startBtn').disabled = T.seats.length < 2;
+    $('leaveRoom').textContent = isHost ? 'Close table' : 'Leave table';
+    $('setup').hidden = true; $('roomOv').hidden = false;
+  }
+  $('addBot').onclick = () => { if (mode !== 'host' || T.seats.length >= 6) return; const used = T.seats.map(x => x.name); const nm = BOT_NAMES.concat(['Vanya','Lena']).find(b => !used.includes(b)) || 'Bot'; T.seats.push({uid: null, botId: 'bot-' + Math.random().toString(36).slice(2, 7), name: nm, bot: true}); publish(true); showRoom(); };
+  $('roomSeats').onclick = e => { const b = e.target.closest('[data-kick]'); if (!b || mode !== 'host') return; const i = +b.dataset.kick; const x = T.seats[i]; if (!x || i === 0) return; T.seats.splice(i, 1); if (x.uid) rm.emit('rej', {to: x.uid, why: 'The host removed you from the table'}).catch(() => {}); publish(true); showRoom(); };
+  $('rPass').onchange = () => { T.opts.passing = $('rPass').checked; publish(true); };
+  $('rTrump').onchange = () => { T.opts.trumpChange = $('rTrump').checked; publish(true); };
+  const setTm = v => { if (mode !== 'host') return; T.opts.turnSecs = v; publish(true); showRoom(); };
+  $('rSpd').onclick = e => { const b = e.target.closest('button'); if (!b) return; T.speed = b.dataset.v; publish(true); showRoom(); };
+  $('startBtn').onclick = startGame;
+  $('leaveRoom').onclick = () => mode === 'host' ? close() : leave();
+  $('tables').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.host) host(b.dataset.host); else if (b.dataset.resume) host(b.dataset.resume, true); else if (b.dataset.join) join(b.dataset.join); };
+
+  return {
+    hostName: () => (T && T.hostName) || '', boot, lobby, publish, startGame, close, leave, botsTakeOver, chat: sendChat, chatUI, clearUnread() { unread = 0; chatUI(); },
+    send(a) { if (rm) rm.emit('act', {a}).catch(() => toast('Not connected')); },
+    online: id => peersBy.has(id), hostOnline: () => hostOn, uid: () => uid,
+    offlineCount: () => mode === 'host' && s ? s.players.filter(P => !P.bot && P.id !== uid && !peersBy.has(P.id)).length : 0,
+    speed: () => (T && T.speed) || cfg.speed
+  };
+})();
+NET.boot();
+
+// game loop: bots think with a human-ish delay, engine handles timed bito/placement
+setInterval(() => {
+  if (!s) return;
+  if (mode === 'client') { tickClock(); if (s.phase === 'trumpPlace' && s.pending.p === ME) $('placeTimer').textContent = `Goes to the bottom in ${Math.max(0, Math.ceil((s.pending.until - Date.now())/1000))}s`; return; }
+  if (mode === 'host') NET.publish(); // no-op unless something changed; runs even after the game ends
+  if (s.phase === 'over' || (mode === 'local' && !$('setup').hidden)) return;
+  const now = Date.now(), [lo, hi] = SPEEDS[mode === 'host' ? NET.speed() : cfg.speed] || SPEEDS.Normal;
+  // every change on the table restarts each bot's reaction time, so a bot never answers a new card instantly
+  if (s.seq !== botSeq) {
+    botSeq = s.seq; takeWait = {};
+    for (let p = 0; p < s.players.length; p++) if (s.players[p].bot) botAt[p] = now + (lo + Math.random() * (hi - lo)) * (p === s.defender ? 1.3 : 1);
+  }
+  for (let p = 0; p < s.players.length && !s.paused; p++) {
+    if (!s.players[p].bot || botAt[p] === undefined || now < botAt[p]) continue;
+    const mv = D.botMove(s, p);
+    // a defending bot hesitates before picking up, leaving a window to throw in
+    if (mv && mv.type === 'take' && !takeWait[p]) { takeWait[p] = true; botAt[p] = now + lo; continue; }
+    delete botAt[p];
+    if (mv) { D.act(s, p, mv, now); break; }
+  }
+  D.tick(s, now);
+  tickClock();
+  if (s.phase === 'trumpPlace' && s.pending.p === ME) $('placeTimer').textContent = `Goes to the bottom in ${Math.max(0, Math.ceil((s.pending.until - now)/1000))}s`;
+  if (sel !== null && !s.players[ME].hand.includes(sel)) sel = null;
+  if (s.seq !== lastSeq) render();
+  if (mode === 'host') NET.publish();
+}, 120);
+
+function start(data) {
+  if (data && data.s) { s = data.s; cfg = Object.assign(cfg, data.cfg || {}); $('setup').hidden = true; render(); }
+  else openSetup();
+}
+window.__idiot = {get s(){return s}, render};
+window.claude?.hot?.snapshot?.(() => mode === 'local' ? {s, cfg} : {cfg});
+window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
+}
+</script>
+</body>
+</html>
