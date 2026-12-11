@@ -135,10 +135,12 @@
         return { ok: true };
       }
       case 'take': {
-        // the defender only says they will pick up: the others still get to throw in,
-        // and the cards are gathered once every attacker is Done (or the 30-second limit runs out)
         if (s.phase !== 'play' || p !== s.defender || undefended(s) === 0) return { ok: false, why: 'Nothing to take' };
         if (s.taking) return { ok: false, why: 'Already picking up' };
+        // a defender who hasn't beaten anything yet (including right after a pass) picks up at once
+        if (!s.table.some(t => t.d !== null)) { gather(s, now); return { ok: true }; }
+        // once they've started defending, the others still get to throw in:
+        // the cards are gathered when every attacker is Done (or the 30-second limit runs out)
         s.taking = true; touch(s, now);
         log(s, `${P.name} will pick up`);
         return { ok: true };
